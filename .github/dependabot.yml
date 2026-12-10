@@ -1,0 +1,36 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    ignore:
+      # Majors of these two move by hand: openapi-typescript 7 (the newest) still needs TypeScript 5, and
+      # Node's types stay near the oldest Node.js release the package supports (engines: >=22.12).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /.release
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: monthly
+    groups:
+      release-tools:
+        patterns: ["*"]

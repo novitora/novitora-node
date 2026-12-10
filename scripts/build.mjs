@@ -1,0 +1,13 @@
+#!/usr/bin/env node
+// Usage: node scripts/build.mjs — builds dist/esm (ES modules) and dist/cjs (CommonJS) with tsc.
+import { execFileSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+
+rmSync("dist", { recursive: true, force: true });
+const tsc = (project) => execFileSync("npx", ["tsc", "-p", project], { stdio: "inherit" });
+tsc("tsconfig.json");
+tsc("tsconfig.cjs.json");
+// Each half says what kind of module it holds, whatever the package's own "type" is.
+writeFileSync("dist/esm/package.json", `${JSON.stringify({ type: "module" })}\n`);
+writeFileSync("dist/cjs/package.json", `${JSON.stringify({ type: "commonjs" })}\n`);
+console.log("build: dist/esm and dist/cjs written");

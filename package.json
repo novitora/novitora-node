@@ -1,0 +1,67 @@
+{
+  "name": "@novitora/sdk",
+  "version": "0.0.0-development",
+  "description": "Official Node.js and TypeScript library for the Novitora file conversion API.",
+  "keywords": [
+    "novitora",
+    "file conversion",
+    "convert",
+    "pdf",
+    "image",
+    "video",
+    "audio",
+    "api",
+    "sdk"
+  ],
+  "homepage": "https://novitora.com/docs/api",
+  "bugs": "https://github.com/novitora/novitora-node/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/novitora/novitora-node.git"
+  },
+  "license": "MIT",
+  "author": "Uptraff Ltd <api@novitora.com>",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "generate": "node scripts/generate.mjs",
+    "generate:check": "node scripts/generate.mjs --check",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p test/tsconfig.json",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "pack:check": "node scripts/pack-check.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^24.10.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
