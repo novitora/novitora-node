@@ -6,6 +6,7 @@
 set -euo pipefail
 tarball="${1:?usage: publish-npm.sh <tarball>}"
 [[ -f "$tarball" ]] || { echo "publish-npm: $tarball not found" >&2; exit 1; }
+tarball="$(realpath "$tarball")"
 name=$(tar -xOzf "$tarball" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).name')
 version=$(tar -xOzf "$tarball" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
 local_sha=$(sha512sum "$tarball" | cut -d' ' -f1 | xxd -r -p | base64 -w0)
