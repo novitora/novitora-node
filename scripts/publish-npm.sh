@@ -19,5 +19,31 @@ if [[ -n "$published" ]]; then
   echo "publish-npm: $name@$version is already on npm with different contents ($published)" >&2
   exit 1
 fi
-npm publish "$tarball" --provenance --access public
-echo "publish-npm: published $name@$version"
+if [[ "${NPM_STAGE:-}" == "1" ]]; then
+  staged_shasum=$(npm stage list "$name" --json 2>/dev/null | node -e '
+    const [pkg, ver] = process.argv.slice(1);
+    let data = "";
+    process.stdin.on("data", (c) => { data += c; });
+    process.stdin.on("end", () => {
+      try {
+        const items = JSON.parse(data);
+        const hit = Array.isArray(items) && items.find((i) => i.packageName === pkg && i.version === ver);
+        if (hit) process.stdout.write(hit.shasum || "staged");
+      } catch {}
+    });
+  ' "$name" "$version" || true)
+  if [[ -n "$staged_shasum" ]]; then
+    local_shasum=$(sha1sum "$tarball" | cut -d' ' -f1)
+    if [[ "$staged_shasum" == "$local_shasum" ]]; then
+      echo "publish-npm: $name@$version is already staged from this tarball"
+      exit 0
+    fi
+    echo "publish-npm: $name@$version is already staged with different contents ($staged_shasum)" >&2
+    exit 1
+  fi
+  npm stage publish "$tarball" --provenance --access public
+  echo "publish-npm: staged $name@$version"
+else
+  npm publish "$tarball" --provenance --access public
+  echo "publish-npm: published $name@$version"
+fi
