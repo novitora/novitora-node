@@ -38,6 +38,9 @@ export type ConversionPair = FormatsResponse["conversions"][number];
 /** A pre-signed conversion URL from `sign()`. */
 export type SignedUrl = JsonOf<paths["/v1/sign"]["get"]["responses"][200]>;
 
+/** The API wallet balance from `credits.retrieve()` (`GET /v1/credits`). */
+export type CreditsResponse = JsonOf<paths["/v1/credits"]["get"]["responses"][200]>;
+
 type Webhooks = paths["/v1/webhooks"];
 
 /** What `webhooks.create()` takes: the endpoint's https address, and optionally its events and a description. */

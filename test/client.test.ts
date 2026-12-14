@@ -16,6 +16,7 @@ import Novitora, {
   FileImportError,
   InternalServerError,
   JobTimeoutError,
+  NotFoundError,
   NovitoraError,
   PaymentRequiredError,
   RateLimitError,
@@ -728,6 +729,54 @@ describe("webhook endpoints", () => {
     const failing = client([json(500, { statusCode: 500, message: "boom" })]);
     await expect(failing.novitora.webhooks.resendDelivery("d1")).rejects.toBeInstanceOf(InternalServerError);
     expect(failing.calls).toHaveLength(1);
+  });
+});
+
+describe("credits", () => {
+  it("reads the API wallet with the API key and forwards request options", async () => {
+    const wallet = { wallet: "api" as const, balance: 42, topUpUrl: "https://novitora.com/account/api-keys" };
+    const { novitora, calls } = client([json(200, wallet)]);
+    const result = await novitora.credits.retrieve({ headers: { "x-trace": "1" } });
+    expect(result).toEqual(wallet);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.url.toString()).toBe("https://api.novitora.com/v1/credits");
+    expect(calls[0]?.headers.get("x-api-key")).toBe("ak_test");
+    expect(calls[0]?.headers.get("x-trace")).toBe("1");
+  });
+
+  it("throws NotFoundError on 404 without retrying when the key has no API wallet", async () => {
+    const { novitora, calls } = client([
+      json(
+        404,
+        { statusCode: 404, status: "FAILED", error: "Not Found", message: "This key has no API wallet" },
+        { "cf-ray": "ray-wallet" },
+      ),
+    ]);
+    const error = await novitora.credits.retrieve().catch((caught) => caught);
+    expect(error).toBeInstanceOf(NotFoundError);
+    expect(error.status).toBe(404);
+    expect(error.message).toBe("404 This key has no API wallet");
+    expect(error.requestId).toBe("ray-wallet");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("requires an API key before sending anything", async () => {
+    const { novitora, calls } = client([], { apiKey: null });
+    await expect(novitora.credits.retrieve()).rejects.toThrow(/No API key/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("retries transient server and network failures idempotently", async () => {
+    const wallet = { wallet: "api" as const, balance: 7, topUpUrl: "https://novitora.com/account/api-keys" };
+    const { novitora, calls } = client([
+      json(503, { statusCode: 503, message: "Your credits could not be read just now." }, { "retry-after": "0" }),
+      new TypeError("fetch failed"),
+      json(200, wallet),
+    ]);
+    expect(await novitora.credits.retrieve()).toEqual(wallet);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.headers.get("x-api-key") === "ak_test")).toBe(true);
   });
 });
 

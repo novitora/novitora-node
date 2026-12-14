@@ -4,6 +4,7 @@ import type {
   ConversionOptions,
   ConvertAcceptedResponse,
   ConvertCompletedResponse,
+  CreditsResponse,
   DeleteFilesResponse,
   FormatsResponse,
   JobStatus,
@@ -358,6 +359,27 @@ export class Formats {
   }
 }
 
+/** The API wallet that this key spends from. */
+export class Credits {
+  readonly #client: APIClient;
+  constructor(client: APIClient) {
+    this.#client = client;
+  }
+
+  /**
+   * Reads the credits left in the API wallet for this key's account (`{ wallet, balance, topUpUrl }`).
+   * Throws `NotFoundError` (404) when the API wallet is not enabled or this key has no API wallet.
+   * Requires an API key; signed URLs cannot read the wallet.
+   */
+  async retrieve(options?: RequestOptions): Promise<CreditsResponse> {
+    const { data } = await this.#client.request<CreditsResponse>(
+      { method: "GET", path: "/v1/credits", auth: true, retry: "idempotent" },
+      options,
+    );
+    return data;
+  }
+}
+
 /** The tools that are not a conversion from one format to another: merge, split, OCR, compress and more. */
 export class Operations {
   readonly #client: APIClient;
@@ -426,6 +448,7 @@ export class Operations {
 
 /** The Novitora API client. */
 export class Novitora {
+  readonly credits: Credits;
   readonly jobs: Jobs;
   readonly formats: Formats;
   readonly operations: Operations;
@@ -434,6 +457,7 @@ export class Novitora {
 
   constructor(options: ClientOptions = {}) {
     this.#client = new APIClient(options);
+    this.credits = new Credits(this.#client);
     this.jobs = new Jobs(this.#client);
     this.formats = new Formats(this.#client);
     this.operations = new Operations(this.#client, this.jobs);

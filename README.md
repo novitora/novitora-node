@@ -167,6 +167,30 @@ app.post("/hooks/novitora", express.raw({ type: "application/json" }), async (re
 It refuses a signature older or newer than 5 minutes. A delivery can arrive more than once, so skip an event `id` you
 have already handled.
 
+### Credits
+
+Read the credits left in the API wallet for your key's account:
+
+```ts
+import Novitora, { NotFoundError } from "@novitora/sdk";
+
+const novitora = new Novitora();
+
+try {
+  const { balance, topUpUrl } = await novitora.credits.retrieve();
+  console.log(`Credits left: ${balance} (top up at ${topUpUrl})`);
+} catch (error) {
+  if (error instanceof NotFoundError) {
+    console.log("This key has no API wallet, or the API wallet is not enabled.");
+  } else {
+    throw error;
+  }
+}
+```
+
+`credits.retrieve()` requires an API key (signed URLs cannot read the wallet) and throws `NotFoundError` (404) when the
+API wallet is switched off or the key has no API wallet.
+
 ## Errors
 
 Every error the library throws extends `NovitoraError`. When the API answers with an error status you get an
@@ -214,7 +238,7 @@ API's `reason` code when it sent one. Quote `requestId` when you ask us about a 
 
 ## Retries and timeouts
 
-Requests that are safe to repeat (reading a job, listing formats, deleting files) are retried twice on connection
+Requests that are safe to repeat (reading a job, listing formats, reading credits, deleting files) are retried twice on connection
 errors and on 408, 429 and 5xx answers other than 501, with a short exponential backoff that honours `Retry-After` up to 60 seconds.
 Starting a conversion or an operation is retried only when the API refused it before starting (429 and 503), so a
 file is never converted twice. That covers `TOO_MANY_JOBS_IN_FLIGHT`, the 429 the API sends while the key already has

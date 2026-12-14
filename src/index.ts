@@ -8,13 +8,14 @@ export type {
   RunOperationParams,
   WaitOptions,
 } from "./client.js";
-export { Conversion, DEFAULT_WAIT_TIMEOUT_MS, Formats, Jobs, Novitora, Operations } from "./client.js";
+export { Conversion, Credits, DEFAULT_WAIT_TIMEOUT_MS, Formats, Jobs, Novitora, Operations } from "./client.js";
 export type { ClientOptions, RequestOptions } from "./core.js";
 export * from "./errors.js";
 export { API_SPEC_VERSION } from "./generated/spec-version.js";
 export type {
   ConversionOptions,
   ConversionPair,
+  CreditsResponse,
   DeleteFilesResponse,
   FormatsResponse,
   JobStatus,

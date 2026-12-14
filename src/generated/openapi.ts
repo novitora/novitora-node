@@ -477,6 +477,120 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your API wallet
+         * @description The credits left in the API wallet of the account the key belongs to. Every conversion costs 1 credit for each started minute it runs, at least 1, and a failed job costs nothing. While a job runs, the most it can cost is held and the rest comes back when it finishes, so the balance can dip during a job. Buy credits at novitora.com/account/api-keys. Requires an x-api-key from novitora.com/account; signed URLs cannot read the wallet.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The wallet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Credits that can be spent now. */
+                            balance: number;
+                            /** @description Where to buy more credits. */
+                            topUpUrl: string;
+                            /** @enum {string} */
+                            wallet: "api";
+                        };
+                    };
+                };
+                /** @description No `x-api-key`, a key that is wrong or revoked, or a signed URL that expired or was changed. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key has no wallet: the API wallet is not switched on, or the key is not a site key */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description Over the key's calls this minute. Wait the Retry-After header's seconds. */
+                429: {
+                    headers: {
+                        /** @description The seconds to wait before sending the request again. */
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/formats": {
         parameters: {
             query?: never;
