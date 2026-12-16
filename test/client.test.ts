@@ -210,16 +210,24 @@ describe("convert", () => {
   });
 
   it("stops waiting at maxWait and says how to keep waiting", async () => {
-    const { novitora } = client([
-      json(202, { statusCode: 202, status: "processing", fileId: "f6", statusUrl: "/v1/jobs/f6" }),
-      json(200, { statusCode: 200, status: "processing", fileId: "f6" }),
-      json(200, { statusCode: 200, status: "processing", fileId: "f6" }),
-    ]);
+    // The job never finishes, so every poll answers `processing`. A finite queue would run dry whenever a
+    // timer fires early or late, and the SDK would report a connection error instead of the timeout.
+    let polls = 0;
+    const stillProcessing = async (_input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+      if (init.method === "POST") {
+        return json(202, { statusCode: 202, status: "processing", fileId: "f6", statusUrl: "/v1/jobs/f6" });
+      }
+      polls += 1;
+      return json(200, { statusCode: 200, status: "processing", fileId: "f6" });
+    };
+    const novitora = new Novitora({ apiKey: "ak_test", fetch: stillProcessing as typeof fetch });
     const error = await novitora
       .convert({ file: png, filename: "a.png", to: "webp", wait: { maxWait: 5, pollInterval: 5 } })
       .catch((e) => e);
     expect(error).toBeInstanceOf(JobTimeoutError);
     expect(error.fileId).toBe("f6");
+    expect(error.message).toContain('Call jobs.wait("f6") to keep waiting.');
+    expect(polls).toBeGreaterThanOrEqual(1);
   });
 
   it("uses a signed URL without sending a key, and polls the signed status URL", async () => {
