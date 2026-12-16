@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: npm run build && node scripts/pack-check.mjs
 // Packs the library as npm would publish it, checks the file list, then installs the tarball into an empty
 // project and loads it through both `import` and `require`. Fails loudly on anything missing or extra.
@@ -21,6 +24,7 @@ try {
 
   const required = [
     "LICENSE",
+    "NOTICE",
     "README.md",
     "package.json",
     "dist/esm/index.js",
@@ -31,7 +35,7 @@ try {
     "dist/cjs/package.json",
   ];
   for (const path of required) if (!files.includes(path)) fail(`${path} is missing from the package`);
-  const stray = files.filter((path) => !/^(LICENSE|README\.md|package\.json|dist\/.+)$/.test(path));
+  const stray = files.filter((path) => !/^(LICENSE|NOTICE|README\.md|package\.json|dist\/.+)$/.test(path));
   if (stray.length) fail(`files that should not ship: ${stray.join(", ")}`);
   if (files.some((path) => /\.test\.|\/test\//.test(path))) fail("tests are in the package");
 

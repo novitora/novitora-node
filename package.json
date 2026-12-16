@@ -21,6 +21,7 @@
   },
   "license": "MIT",
   "author": "Uptraff Ltd <api@novitora.com>",
+  "notice": "Official Novitora client by Uptraff Ltd (MIT-licensed client software and documentation; Novitora API, service, and brand remain proprietary to Uptraff Ltd - https://novitora.com/terms).",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -42,7 +43,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=22.12"
@@ -55,7 +57,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p test/tsconfig.json",
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",
-    "pack:check": "node scripts/pack-check.mjs"
+    "pack:check": "node scripts/pack-check.mjs",
+    "headers:write": "node scripts/check-headers.mjs --write",
+    "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

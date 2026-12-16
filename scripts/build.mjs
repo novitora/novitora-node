@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node scripts/build.mjs — builds dist/esm (ES modules) and dist/cjs (CommonJS) with tsc.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";

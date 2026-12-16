@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node scripts/check-npm-version.mjs
 // Fails unless the npm on PATH meets the minimum version needed by the release workflow:
 // 11.5.1 for trusted publishing (OIDC), or 11.15.0 when NPM_STAGE=1 (staged publishing).

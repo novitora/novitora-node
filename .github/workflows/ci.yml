@@ -37,3 +37,5 @@ jobs:
       - run: npm run pack:check
       - name: Generated types match the committed spec
         run: npm run generate:check
+      - name: Ownership notices and source headers are intact
+        run: npm run notices:check

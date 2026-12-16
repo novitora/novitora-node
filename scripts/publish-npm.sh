@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: scripts/publish-npm.sh <tarball>
 # Run by the publish job in .github/workflows/release.yml. Publishes one packed tarball with provenance, unless
 # that exact version is already on npm (a re-run after a partial failure), in which case it checks the

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { APIClient, type ClientOptions, type RequestOptions, sleep } from "./core.js";
 import { APIError, type APIErrorBody, ConversionFailedError, JobTimeoutError, NovitoraError } from "./errors.js";
 import type {
