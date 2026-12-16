@@ -10,9 +10,12 @@ export interface APIErrorBody {
   statusCode?: number;
   /** HTTP reason phrase, such as "Too Many Requests". */
   error?: string;
-  /** Machine-readable code when the API sends one. */
+  /** Machine-readable code when an endpoint sends one in `code`. Most `/v1` refusals send `reason` instead. */
   code?: string;
-  /** Machine-readable reason on others, such as `URL_REFUSED` or `TOO_MANY_JOBS_IN_FLIGHT`. */
+  /**
+   * Machine-readable reason on `/v1` refusals, such as `WALLET_EMPTY`, `KEY_HAS_NO_WALLET`,
+   * `TOO_MANY_JOBS_IN_FLIGHT`, `MONTHLY_LIMIT_REACHED`, `CREDITS_UNAVAILABLE`, `UPLOAD_CHECKS_BUSY` or `URL_REFUSED`.
+   */
   reason?: string;
   message?: string;
   [key: string]: unknown;
@@ -26,9 +29,12 @@ export class APIError extends NovitoraError {
   override name = "APIError";
   /** HTTP status code. */
   readonly status: number;
-  /** Machine-readable code when the API sends one. */
+  /** Machine-readable code when an endpoint sends one in `code`. Most `/v1` refusals send `reason` instead. */
   readonly code: string | undefined;
-  /** Machine-readable reason when the API sends one (`URL_REFUSED`, `TOO_MANY_JOBS_IN_FLIGHT`, ...). */
+  /**
+   * Machine-readable reason when the API sends one (`WALLET_EMPTY`, `KEY_HAS_NO_WALLET`, `TOO_MANY_JOBS_IN_FLIGHT`,
+   * `MONTHLY_LIMIT_REACHED`, `CREDITS_UNAVAILABLE`, `UPLOAD_CHECKS_BUSY`, `URL_REFUSED`, ...).
+   */
   readonly reason: string | undefined;
   /** The parsed JSON body, or the raw text when the body was not JSON. */
   readonly body: APIErrorBody | string | undefined;
@@ -44,6 +50,24 @@ export class APIError extends NovitoraError {
     this.code = typeof body === "object" && typeof body?.code === "string" ? body.code : undefined;
     this.reason = typeof body === "object" && typeof body?.reason === "string" ? body.reason : undefined;
     this.requestId = requestIdOf(headers);
+  }
+
+  /** Seconds to wait before retrying, from `Retry-After`, when the API sent one (429 and 503). */
+  get retryAfter(): number | undefined {
+    return retryAfterSeconds(this.headers);
+  }
+
+  /**
+   * Structured limit or wallet details on refusals that name them, such as `WALLET_EMPTY`
+   * (`{ wallet, needed, balance, topUpUrl }`), `KEY_HAS_NO_WALLET` (`{ wallet, topUpUrl }`) or
+   * `TOO_MANY_JOBS_IN_FLIGHT` (`{ load, jobsInFlight, maxJobsInFlight }`).
+   */
+  get limit(): Record<string, unknown> | undefined {
+    const body = this.body;
+    const limit = typeof body === "object" && body !== null ? body.limit : undefined;
+    return typeof limit === "object" && limit !== null && !Array.isArray(limit)
+      ? (limit as Record<string, unknown>)
+      : undefined;
   }
 
   private static describe(status: number, body: APIErrorBody | string | undefined): string {
@@ -70,11 +94,25 @@ export class BadRequestError extends APIError {
 export class AuthenticationError extends APIError {
   override name = "AuthenticationError";
 }
-/** 402 Payment Required; `reason` or `code` carries the API's reason. */
+/**
+ * 402: the job cannot be paid for, so it is refused before it starts and nothing is charged.
+ *
+ * - `reason` `"WALLET_EMPTY"`: the key's API wallet does not have enough credits left for the job. `limit` carries
+ *   `{ wallet: "api", needed, balance, topUpUrl }`: `limit.needed` is the fewest credits a job needs to start,
+ *   `limit.balance` is what is left in the wallet, and `limit.topUpUrl` is where an admin adds credits. Answered only
+ *   while API jobs are paid for from the API wallet.
+ */
 export class PaymentRequiredError extends APIError {
   override name = "PaymentRequiredError";
 }
-/** 403: the key may not do this. */
+/**
+ * 403: the key cannot start jobs.
+ *
+ * - `reason` `"KEY_HAS_NO_WALLET"`: the key spends no API wallet, because it was made before API wallets, its maker
+ *   left the team, or the team was deleted. `limit` carries `{ wallet: "api", topUpUrl }`: make a new key as a current
+ *   member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API
+ *   wallet.
+ */
 export class PermissionDeniedError extends APIError {
   override name = "PermissionDeniedError";
 }
@@ -99,24 +137,35 @@ export class UnprocessableEntityError extends APIError {
   override name = "UnprocessableEntityError";
 }
 /**
- * 429: too many requests a minute, the monthly allowance is used up, or (`reason` `TOO_MANY_JOBS_IN_FLIGHT`) the
- * account already has as many jobs queued or running as it may. Starting a job retries a 429 by itself when the wait
- * is a minute or less, so this reaches you only after those retries.
+ * 429: too many calls. On a job-start request nothing was started; check `reason` to tell the refusals apart. Each
+ * sends `Retry-After` (`retryAfter`, in seconds):
+ *
+ * - `"TOO_MANY_JOBS_IN_FLIGHT"`: the account already has as many jobs queued or running as it may. `limit` carries
+ *   `{ load, jobsInFlight, maxJobsInFlight }`, where `load` is `"all"`, `"heavy"` or `"gpu"`.
+ * - `"MONTHLY_LIMIT_REACHED"`: the account has used its API calls for the month and may call again on the first of the
+ *   next month (UTC). Answered only until API jobs are paid for from the API wallet.
+ * - `undefined` (no `reason`): over the key's calls this minute.
+ *
+ * Starting a job retries a 429 automatically when `Retry-After` is 60 seconds or less, so this reaches you once those
+ * retries run out or immediately when `Retry-After` is longer.
  */
 export class RateLimitError extends APIError {
   override name = "RateLimitError";
-  /** Seconds until the API accepts the next request, from `Retry-After`, when it sent one. */
-  get retryAfter(): number | undefined {
-    return retryAfterSeconds(this.headers);
-  }
-  /** For `TOO_MANY_JOBS_IN_FLIGHT`, the cap that was reached: `{ load, jobsInFlight, maxJobsInFlight }`. */
-  get limit(): Record<string, unknown> | undefined {
-    const body = this.body;
-    const limit = typeof body === "object" && body !== null ? body.limit : undefined;
-    return typeof limit === "object" && limit !== null ? (limit as Record<string, unknown>) : undefined;
-  }
 }
-/** 5xx: something failed on Novitora's side. */
+/**
+ * 5xx: something failed or was temporarily unavailable on Novitora's side.
+ *
+ * When a job-start request answers `status === 503`, nothing was started and the client retries automatically
+ * (honouring `Retry-After` up to 60 seconds), so this reaches you once those retries run out or immediately when
+ * `Retry-After` is longer (a 503 during `jobs.wait()` polling arrives after the job was already accepted):
+ *
+ * - `reason` `"CREDITS_UNAVAILABLE"`: the key's API wallet could not be checked just then, so nothing was held or
+ *   charged; retry after `retryAfter` (60 seconds). Answered only while API jobs are paid for from the API wallet.
+ * - `reason` `"UPLOAD_CHECKS_BUSY"`: every reader that checks uploaded files is in use, so the file has not been
+ *   checked yet; retry after `retryAfter` seconds (it can be refused again while they stay busy).
+ * - Another reason or `undefined` (no `reason`): a service the API needs was busy or could not be reached; try again
+ *   shortly.
+ */
 export class InternalServerError extends APIError {
   override name = "InternalServerError";
 }

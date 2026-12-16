@@ -19,6 +19,7 @@ import Novitora, {
   NotFoundError,
   NovitoraError,
   PaymentRequiredError,
+  PermissionDeniedError,
   RateLimitError,
   UnprocessableEntityError,
   VERSION,
@@ -352,6 +353,184 @@ describe("errors", () => {
     expect(invalid.calls).toHaveLength(0);
   });
 
+  it("exposes refusal codes, limit details and Retry-After across 402, 403, 429 and 503", async () => {
+    const emptyWallet = client([
+      json(402, {
+        statusCode: 402,
+        status: "FAILED",
+        error: "Payment Required",
+        reason: "WALLET_EMPTY",
+        message: "Your API wallet is empty: a job needs at least 1 credit and 0 are left.",
+        limit: { wallet: "api", needed: 1, balance: 0, topUpUrl: "https://novitora.com/account/billing" },
+      }),
+    ]);
+    const err402 = await emptyWallet.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(err402).toBeInstanceOf(PaymentRequiredError);
+    expect(err402.status).toBe(402);
+    expect(err402.reason).toBe("WALLET_EMPTY");
+    expect(err402.limit).toEqual({
+      wallet: "api",
+      needed: 1,
+      balance: 0,
+      topUpUrl: "https://novitora.com/account/billing",
+    });
+    expect(emptyWallet.calls).toHaveLength(1);
+
+    const noWallet = client([
+      json(403, {
+        statusCode: 403,
+        status: "FAILED",
+        error: "Forbidden",
+        reason: "KEY_HAS_NO_WALLET",
+        message: "This API key spends no API wallet.",
+        limit: { wallet: "api", topUpUrl: "https://novitora.com/account/api-keys" },
+      }),
+    ]);
+    const err403 = await noWallet.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(err403).toBeInstanceOf(PermissionDeniedError);
+    expect(err403.status).toBe(403);
+    expect(err403.reason).toBe("KEY_HAS_NO_WALLET");
+    expect(err403.limit).toEqual({ wallet: "api", topUpUrl: "https://novitora.com/account/api-keys" });
+    expect(noWallet.calls).toHaveLength(1);
+
+    const monthly = client([
+      json(
+        429,
+        {
+          statusCode: 429,
+          error: "TooManyRequestsError",
+          reason: "MONTHLY_LIMIT_REACHED",
+          message: "This account has used its 1000 API calls for the month",
+        },
+        { "retry-after": "86400" },
+      ),
+    ]);
+    const errMonthly = await monthly.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(errMonthly).toBeInstanceOf(RateLimitError);
+    expect(errMonthly.status).toBe(429);
+    expect(errMonthly.reason).toBe("MONTHLY_LIMIT_REACHED");
+    expect(errMonthly.retryAfter).toBe(86400);
+    expect(errMonthly.limit).toBeUndefined();
+    expect(monthly.calls).toHaveLength(1);
+
+    const perMinute = client(
+      [
+        json(
+          429,
+          { statusCode: 429, error: "Too Many Requests", message: "Too many calls this minute" },
+          { "retry-after": "12" },
+        ),
+      ],
+      { maxRetries: 0 },
+    );
+    const errMinute = await perMinute.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(errMinute).toBeInstanceOf(RateLimitError);
+    expect(errMinute.reason).toBeUndefined();
+    expect(errMinute.retryAfter).toBe(12);
+
+    const creditsDown = client(
+      [
+        json(
+          503,
+          {
+            statusCode: 503,
+            status: "FAILED",
+            error: "Service Unavailable",
+            reason: "CREDITS_UNAVAILABLE",
+            message: "Your credits could not be checked just now. Try again in a minute.",
+          },
+          { "retry-after": "60" },
+        ),
+      ],
+      { maxRetries: 0 },
+    );
+    const errCreditsDown = await creditsDown.novitora
+      .convert({ file: png, filename: "a.png", to: "webp" })
+      .catch((e) => e);
+    expect(errCreditsDown).toBeInstanceOf(InternalServerError);
+    expect(errCreditsDown.status).toBe(503);
+    expect(errCreditsDown.reason).toBe("CREDITS_UNAVAILABLE");
+    expect(errCreditsDown.retryAfter).toBe(60);
+    expect(errCreditsDown.limit).toBeUndefined();
+
+    const uploadChecksBusy = client(
+      [
+        json(
+          503,
+          {
+            statusCode: 503,
+            status: "FAILED",
+            error: "Service Unavailable",
+            reason: "UPLOAD_CHECKS_BUSY",
+            message: "Every reader that checks uploaded files is in use.",
+          },
+          { "retry-after": "5" },
+        ),
+      ],
+      { maxRetries: 0 },
+    );
+    const errUploadBusy = await uploadChecksBusy.novitora
+      .convert({ file: png, filename: "a.png", to: "webp" })
+      .catch((e) => e);
+    expect(errUploadBusy).toBeInstanceOf(InternalServerError);
+    expect(errUploadBusy.status).toBe(503);
+    expect(errUploadBusy.reason).toBe("UPLOAD_CHECKS_BUSY");
+    expect(errUploadBusy.retryAfter).toBe(5);
+
+    const busy503 = client(
+      [json(503, { statusCode: 503, error: "Service Unavailable", message: "Try again shortly" })],
+      { maxRetries: 0 },
+    );
+    const errBusy = await busy503.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(errBusy).toBeInstanceOf(InternalServerError);
+    expect(errBusy.status).toBe(503);
+    expect(errBusy.reason).toBeUndefined();
+    expect(errBusy.retryAfter).toBeUndefined();
+
+    const arrayLimit = client([json(402, { statusCode: 402, reason: "WALLET_EMPTY", limit: ["not", "an", "object"] })]);
+    const errArrayLimit = await arrayLimit.novitora
+      .convert({ file: png, filename: "a.png", to: "webp" })
+      .catch((e) => e);
+    expect(errArrayLimit).toBeInstanceOf(PaymentRequiredError);
+    expect(errArrayLimit.limit).toBeUndefined();
+
+    const withCode = client([json(400, { statusCode: 400, code: "CUSTOM_CODE", message: "Bad input" })]);
+    const coded = await withCode.novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+    expect(coded).toBeInstanceOf(BadRequestError);
+    expect(coded.code).toBe("CUSTOM_CODE");
+  });
+
+  it("retries 503 CREDITS_UNAVAILABLE after its 60 s Retry-After, then surfaces the error", async () => {
+    vi.useFakeTimers();
+    try {
+      const reply = () =>
+        json(
+          503,
+          {
+            statusCode: 503,
+            status: "FAILED",
+            error: "Service Unavailable",
+            reason: "CREDITS_UNAVAILABLE",
+            message: "Your credits could not be checked just now. Try again in a minute.",
+          },
+          { "retry-after": "60" },
+        );
+      const { novitora, calls } = client([reply(), reply()], { maxRetries: 1 });
+      const pending = novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await pending;
+      expect(error).toBeInstanceOf(InternalServerError);
+      expect(error.status).toBe(503);
+      expect(error.reason).toBe("CREDITS_UNAVAILABLE");
+      expect(error.retryAfter).toBe(60);
+      expect(calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("times out a request that takes too long", async () => {
     const novitora = new Novitora({
       apiKey: "ak_test",
@@ -601,7 +780,7 @@ describe("too many jobs in flight", () => {
           statusCode: 429,
           reason: "TOO_MANY_JOBS_IN_FLIGHT",
           message: "Busy",
-          limit: { load: "standard", jobsInFlight: n, maxJobsInFlight: 6 },
+          limit: { load: "all", jobsInFlight: n, maxJobsInFlight: 6 },
         },
         { "retry-after": "0" },
       );
@@ -609,7 +788,8 @@ describe("too many jobs in flight", () => {
     const error = await novitora.convert({ file: png, filename: "a.png", to: "webp" }).catch((e) => e);
     expect(error).toBeInstanceOf(RateLimitError);
     expect(error.reason).toBe("TOO_MANY_JOBS_IN_FLIGHT");
-    expect(error.limit).toEqual({ load: "standard", jobsInFlight: 6, maxJobsInFlight: 6 });
+    expect(error.retryAfter).toBe(0);
+    expect(error.limit).toEqual({ load: "all", jobsInFlight: 6, maxJobsInFlight: 6 });
     expect(calls).toHaveLength(3);
   });
 });
