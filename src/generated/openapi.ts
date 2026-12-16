@@ -300,7 +300,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -618,11 +618,18 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
+                            /** @description Supported (source, target) conversion pairs. */
                             conversions: {
-                                /** @enum {string} */
+                                /**
+                                 * @description Which of the account's caps on jobs in flight the pair's job counts against.
+                                 * @enum {string}
+                                 */
                                 load?: "standard" | "heavy" | "gpu";
+                                /** @description Optional per-job option field names this pair accepts. */
                                 options?: string[];
+                                /** @description Source file format extension, lower-case. */
                                 source: string;
+                                /** @description Target file format extension, lower-case. */
                                 target: string;
                             }[];
                         };
@@ -1126,7 +1133,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1498,7 +1505,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1859,7 +1866,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2216,7 +2223,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2587,7 +2594,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2946,7 +2953,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3309,7 +3316,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3686,7 +3693,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets or the person who made it is no longer in its team. Make a new key at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
