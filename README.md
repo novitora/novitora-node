@@ -255,7 +255,7 @@ When the API refuses to start a job before any work begins, nothing is charged a
 API wallet. Every 429, `CREDITS_UNAVAILABLE` and `UPLOAD_CHECKS_BUSY` carry a `Retry-After` header (`error.retryAfter`,
 in seconds).
 
-Pass `wait: false` when you want to distinguish a refusal to start a job from a transient error while polling its status:
+Pass `wait: false` so this `catch` block covers only a refusal to start the job; errors while polling come from `jobs.wait()` instead:
 
 ```ts
 import Novitora, {
