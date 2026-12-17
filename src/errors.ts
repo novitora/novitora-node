@@ -16,7 +16,7 @@ export interface APIErrorBody {
   /** Machine-readable code when an endpoint sends one in `code`. Most `/v1` refusals send `reason` instead. */
   code?: string;
   /**
-   * Machine-readable reason on `/v1` refusals, such as `WALLET_EMPTY`, `KEY_HAS_NO_WALLET`,
+   * Machine-readable reason on `/v1` refusals, such as `WALLET_EMPTY`, `KEY_HAS_NO_WALLET`, `INSUFFICIENT_SCOPE`,
    * `TOO_MANY_JOBS_IN_FLIGHT`, `MONTHLY_LIMIT_REACHED`, `CREDITS_UNAVAILABLE`, `UPLOAD_CHECKS_BUSY` or `URL_REFUSED`.
    */
   reason?: string;
@@ -35,7 +35,8 @@ export class APIError extends NovitoraError {
   /** Machine-readable code when an endpoint sends one in `code`. Most `/v1` refusals send `reason` instead. */
   readonly code: string | undefined;
   /**
-   * Machine-readable reason when the API sends one (`WALLET_EMPTY`, `KEY_HAS_NO_WALLET`, `TOO_MANY_JOBS_IN_FLIGHT`,
+   * Machine-readable reason when the API sends one (`WALLET_EMPTY`, `KEY_HAS_NO_WALLET`, `INSUFFICIENT_SCOPE`,
+   * `TOO_MANY_JOBS_IN_FLIGHT`,
    * `MONTHLY_LIMIT_REACHED`, `CREDITS_UNAVAILABLE`, `UPLOAD_CHECKS_BUSY`, `URL_REFUSED`, ...).
    */
   readonly reason: string | undefined;
@@ -62,7 +63,8 @@ export class APIError extends NovitoraError {
 
   /**
    * Structured limit or wallet details on refusals that name them, such as `WALLET_EMPTY`
-   * (`{ wallet, needed, balance, topUpUrl }`), `KEY_HAS_NO_WALLET` (`{ wallet, topUpUrl }`) or
+   * (`{ wallet, needed, balance, topUpUrl }`), `KEY_HAS_NO_WALLET` (`{ wallet, topUpUrl }`), `INSUFFICIENT_SCOPE`
+   * (`{ scope, granted }`) or
    * `TOO_MANY_JOBS_IN_FLIGHT` (`{ load, jobsInFlight, maxJobsInFlight }`).
    */
   get limit(): Record<string, unknown> | undefined {
@@ -109,8 +111,12 @@ export class PaymentRequiredError extends APIError {
   override name = "PaymentRequiredError";
 }
 /**
- * 403: the key cannot start jobs.
+ * 403: the key may not make this call.
  *
+ * - `reason` `"INSUFFICIENT_SCOPE"`: the key does not hold the scope the call needs (`read`, `convert`, `operations`,
+ *   `files:delete` or `webhooks`). `limit` carries `{ scope, granted }`: a team member adds the scope to the key, or
+ *   makes a key that has it, at https://novitora.com/account/api-keys. Nothing was charged; retrying with the same key
+ *   gets the same answer.
  * - `reason` `"KEY_HAS_NO_WALLET"`: the key spends no API wallet, because it was made before API wallets, its maker
  *   left the team, or the team was deleted. `limit` carries `{ wallet: "api", topUpUrl }`: make a new key as a current
  *   member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API
