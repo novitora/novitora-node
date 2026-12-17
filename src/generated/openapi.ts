@@ -303,7 +303,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -313,6 +313,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -329,7 +336,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -538,6 +545,39 @@ export type paths = {
                         };
                     };
                 };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
                 /** @description The key has no wallet: the API wallet is not switched on, or the key is not a site key */
                 404: {
                     headers: {
@@ -719,6 +759,39 @@ export type paths = {
                         };
                     };
                 };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
                 /** @description Unknown job id */
                 404: {
                     headers: {
@@ -754,7 +827,7 @@ export type paths = {
         post?: never;
         /**
          * Delete a completed conversion's files
-         * @description Permanently deletes the stored input and result of the caller's completed conversion. Conversion metadata remains.
+         * @description Permanently deletes the stored input and result of the caller's completed conversion, and removes member-bound keys and list entries immediately.
          */
         delete: {
             parameters: {
@@ -797,6 +870,39 @@ export type paths = {
                             message?: string;
                             /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
                             reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `files:delete` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -872,6 +978,96 @@ export type paths = {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/openapi/{source}/to/{target}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OpenAPI specification for one conversion, or every conversion to or from a format
+         * @description The part of `GET /v1/openapi.json` that one conversion needs: its own `POST /v1/convert/<source>/<target>` with only the fields that conversion takes, and `GET /v1/jobs/{fileId}` to poll a job that answers 202. Put `*` on one side for every conversion to a format (`*\/to/pdf`) or from one (`pdf/to/*`). Needs no key, like `GET /v1/formats`. Each document changes only with an API release and may be cached for an hour.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Source format (file extension without the dot), or `*` for every format that converts to `target`. */
+                    source: string;
+                    /** @description Target format, or `*` for every format `source` converts to. */
+                    target: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description An OpenAPI 3.0 document with one path for each conversion that matches. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description A format that is not a file extension or `*`, or `*` on both sides: `GET /v1/openapi.json` describes every conversion. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description No conversion matches: `GET /v1/formats` lists the ones the API does. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
                 };
             };
         };
@@ -1136,7 +1332,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1146,6 +1342,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -1162,7 +1365,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1508,7 +1711,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1518,6 +1721,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -1534,7 +1744,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1869,7 +2079,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1879,6 +2089,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -1895,7 +2112,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2226,7 +2443,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2236,6 +2453,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -2252,7 +2476,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2597,7 +2821,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2607,6 +2831,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -2623,7 +2854,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2956,7 +3187,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2966,6 +3197,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -2982,7 +3220,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3319,7 +3557,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3329,6 +3567,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -3345,7 +3590,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3696,7 +3941,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start jobs. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3706,6 +3951,13 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
                                 /** @description The account page where an admin adds credits and makes keys. */
                                 topUpUrl?: string;
                                 /**
@@ -3722,7 +3974,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3960,6 +4212,39 @@ export type paths = {
                         };
                     };
                 };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
                 /** @description The API does not convert this pair: `GET /v1/formats` lists the ones it does. */
                 404: {
                     headers: {
@@ -4081,6 +4366,39 @@ export type paths = {
                         };
                     };
                 };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
                 /** @description Over the key's calls this minute. Wait the Retry-After header's seconds. */
                 429: {
                     headers: {
@@ -4193,6 +4511,39 @@ export type paths = {
                             message?: string;
                             /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
                             reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4323,6 +4674,39 @@ export type paths = {
                             message?: string;
                             /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
                             reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4475,6 +4859,39 @@ export type paths = {
                         };
                     };
                 };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
                 /** @description Over the key's calls this minute. Wait the Retry-After header's seconds. */
                 429: {
                     headers: {
@@ -4588,6 +5005,39 @@ export type paths = {
                             message?: string;
                             /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
                             reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
