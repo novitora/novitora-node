@@ -15,6 +15,7 @@ import Novitora, {
   BadRequestError,
   Conversion,
   ConversionFailedError,
+  type ConversionOptions,
   type ConvertParams,
   FileImportError,
   InternalServerError,
@@ -86,6 +87,19 @@ const client = (replies: Reply[], extra: ConstructorParameters<typeof Novitora>[
 };
 
 describe("convert", () => {
+  it("types and sends the GIF frame rate and the video track switches without a cast", async () => {
+    const { novitora, calls } = client([json(200, completed), json(200, completed)]);
+    const gif: ConversionOptions = { frameRate: 15 };
+    const video: ConversionOptions = { keepAllAudio: true, keepSubtitles: "false" };
+    await novitora.convert({ file: png, filename: "clip.mp4", to: "gif", options: gif });
+    await novitora.convert({ file: png, filename: "film.mkv", to: "mp4", options: video });
+    expect(calls[0]?.url.toString()).toBe("https://api.novitora.com/v1/convert/mp4/gif");
+    expect(calls[0]?.form?.get("frameRate")).toBe("15");
+    expect(calls[1]?.url.toString()).toBe("https://api.novitora.com/v1/convert/mkv/mp4");
+    expect(calls[1]?.form?.get("keepAllAudio")).toBe("true");
+    expect(calls[1]?.form?.get("keepSubtitles")).toBe("false");
+  });
+
   it("sends the file, the options and the key, and returns the result", async () => {
     const { novitora, calls } = client([json(200, completed, { "cf-ray": "ray-1" })]);
     const result = await novitora.convert({

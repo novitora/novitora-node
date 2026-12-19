@@ -57,6 +57,21 @@ await novitora.convert({ file: "photo.png", to: "webp", options: { resizeWidth: 
 
 `formats.list()` needs no API key.
 
+A GIF made from a video takes its frames a second from `frameRate` (1 to 30). A video converted to MP4, WebM, MKV
+or MOV keeps one sound track unless you pass `keepAllAudio`, and its text subtitles only with `keepSubtitles`:
+
+```ts
+const gif = await novitora.convert({ file: "clip.mp4", to: "gif", options: { frameRate: 15 } });
+await gif.saveTo("clip.gif");
+
+const film = await novitora.convert({
+  file: "film.mkv",
+  to: "mp4",
+  options: { keepAllAudio: true, keepSubtitles: true },
+});
+await film.saveTo("film.mp4");
+```
+
 ### Long conversions
 
 By default `convert()` waits up to 30 minutes. Change that with `wait`, or return as soon as the API has accepted the

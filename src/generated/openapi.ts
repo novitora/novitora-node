@@ -51,15 +51,15 @@ export type paths = {
                          */
                         color?: "color" | "greyscale" | "blackwhite";
                         /**
-                         * @description Colour or black and white, color when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it.
+                         * @description Colour or black and white, color when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it.
                          * @enum {string}
                          */
                         colorMode?: "color" | "bw";
-                        /** @description Significant bits per RGB channel, 6 when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it. */
+                        /** @description Significant bits per RGB channel, 6 when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it. */
                         colorPrecision?: number;
                         /** @description Image output quality, 90 when not sent (image conversions, and svg and eps to webp; GET /v1/formats lists the conversions that use it). */
                         compressionLevel?: number;
-                        /** @description How sharp a turn counts as a corner, 60 when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it. */
+                        /** @description How sharp a turn counts as a corner, 60 when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it. */
                         cornerThreshold?: number;
                         /** @description Height of the crop in pixels; sent with cropWidth. */
                         cropHeight?: number;
@@ -69,7 +69,7 @@ export type paths = {
                         cropX?: number;
                         /** @description Top edge of the crop, in pixels of the picture as it plays. 0 when not sent. */
                         cropY?: number;
-                        /** @description Curve tolerance; lower is more accurate. 0.2 when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it. */
+                        /** @description Curve tolerance; lower is more accurate. 0.2 when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it. */
                         curveFitting?: number;
                         /**
                          * @description Render DPI (pdf and html to an image only).
@@ -85,13 +85,30 @@ export type paths = {
                         file?: string;
                         /** @description The file's https address, in place of `file`. Public addresses only, at most 5 redirects, 30 seconds and the key's file size; Google Drive and Dropbox share links work. A refused address answers 400 with reason URL_REFUSED and nothing is fetched; a failed import answers 400 with its reason (URL_UNREACHABLE, URL_HTTP_ERROR, URL_WRONG_TYPE, URL_TIMEOUT, URL_TOO_MANY_REDIRECTS, URL_EMPTY or URL_DRIVE_CONFIRMATION), or 413 with URL_TOO_LARGE. */
                         fileUrl?: string;
-                        /** @description Colour difference between gradient layers, 16 when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it. */
+                        /**
+                         * @description Flip Video only: horizontal or vertical.
+                         * @enum {string}
+                         */
+                        flip?: "horizontal" | "vertical";
+                        /** @description A GIF's frames a second, in place of the quality preset's (8, 10 or 15); never more than the video's own. GIF only, up to 30. */
+                        frameRate?: number;
+                        /** @description Colour difference between gradient layers, 16 when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it. */
                         gradientStep?: number;
                         /**
                          * @description The icon's size in pixels, worked out from the picture when not sent (png, jpg and jpeg to ico only).
                          * @enum {integer}
                          */
                         icoSize?: 16 | 24 | 32 | 48 | 64 | 72 | 96 | 128 | 256;
+                        /**
+                         * @description Keep every sound track (up to 8), each in the target's audio codec, instead of one. Video to MP4, WebM, MKV and MOV.
+                         * @enum {string}
+                         */
+                        keepAllAudio?: "true" | "false";
+                        /**
+                         * @description Keep the text subtitle tracks (up to 16) as soft subtitles: mov_text in MP4 and MOV, WebVTT in WebM, SubRip in MKV. Picture subtitles are left out. Video to MP4, WebM, MKV and MOV; not with speed.
+                         * @enum {string}
+                         */
+                        keepSubtitles?: "true" | "false";
                         /** @description The size in KB a video should come in under (MP4 and WebM); sets the video bitrate, so not with videoBitrate. */
                         maxFileSize?: number;
                         /** @description Ignored — the target travels in the URL path. */
@@ -106,17 +123,29 @@ export type paths = {
                          * @enum {string}
                          */
                         paperSize?: "a4" | "letter" | "a5";
-                        /** @description DPI an SVG is drawn at (svg to png, jpg, jpeg, webp and gif only). When not sent, JPG and JPEG are drawn at 300 and the others at the drawing's own size. */
+                        /** @description DPI an SVG is drawn at (svg to png, jpg, jpeg, webp, gif, avif, bmp, tiff and psd only). When not sent, JPG and JPEG are drawn at 300 and the others at the drawing's own size. */
                         pixelDensity?: number;
                         /**
                          * @description Audio/video quality preset (media conversions only).
                          * @enum {string}
                          */
                         quality?: "low" | "medium" | "high";
+                        /**
+                         * @description Resize Video only, with resizeWidth and resizeHeight: fit (black bars), fill (cut the overflow) or stretch.
+                         * @enum {string}
+                         */
+                        resizeFit?: "fit" | "fill" | "stretch";
                         /** @description Resize height in px. Image conversions take 1 to 50000; video to MP4 or WebM takes 2 to 7680, and video to GIF 2 to 1280. GET /v1/formats lists the conversions that use it. */
                         resizeHeight?: number;
+                        /** @description Resize Video only: pixels of the shorter side, portrait or landscape (1080p is 1080); the shape is kept. */
+                        resizeShortSide?: number;
                         /** @description Resize width in px. Image conversions take 1 to 50000; video to MP4 or WebM takes 2 to 7680, and video to GIF 2 to 1280. GET /v1/formats lists the conversions that use it. */
                         resizeWidth?: number;
+                        /**
+                         * @description Rotate Video only: degrees clockwise, 90, 180 or 270.
+                         * @enum {integer}
+                         */
+                        rotate?: 90 | 180 | 270;
                         /** @description Playback speed: 0.5 is half as fast, 2 twice as fast. The frame rate stays the source's. */
                         speed?: number;
                         /** @description Where the result starts, in seconds from the start of the file. */
@@ -130,7 +159,7 @@ export type paths = {
                         transparencyThreshold?: number;
                         /** @description Hex colour made transparent, such as #FFFFFF (svg to png only). */
                         transparentColor?: string | null;
-                        /** @description Speckles up to this many pixels are dropped, 2 when not sent. Tracing to svg, ai or dxf only; GET /v1/formats lists the conversions that use it. */
+                        /** @description Speckles up to this many pixels are dropped, 2 when not sent. Tracing to svg, ai, dxf or dwg only; GET /v1/formats lists the conversions that use it. */
                         turdSize?: number;
                         /** @description Video bitrate in kbps, in place of the quality preset's (MP4 and WebM). */
                         videoBitrate?: number;
@@ -303,7 +332,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -336,7 +365,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -365,7 +394,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The request is too large. A request over 100 MB is refused before it reaches the API, with an HTML page rather than JSON, and some HTTP/2 clients see the stream reset instead: check the size before sending. `reason` FILE_TOO_LARGE_FOR_TOOL: the file is bigger than this pair's engine takes, which for a few pairs is under 100 MB (CSV to PDF, and the JSON, YAML, TOML, XML, CSV and Markdown pairs); `limit.maxFileBytes` is the most it takes, and no key or plan lifts it. `reason` URL_TOO_LARGE: a `fileUrl` whose file is over the key's size. No `reason`: the request is over the key's own size. */
+                /** @description The request is too large. A request over 100 MB is refused before it reaches the API, with an HTML page rather than JSON, and some HTTP/2 clients see the stream reset instead: check the size before sending. `reason` FILE_TOO_LARGE_FOR_TOOL: the file is bigger than this pair's engine takes, which for a few pairs is under 100 MB (CSV to PDF; HTML to DOC, ODT, RTF, TXT and the ebooks; TXT to DOC, ODT, RTF, PNG, JPG and Markdown; and the JSON, YAML, TOML, XML, CSV, Markdown, LaTeX and reStructuredText pairs); `limit.maxFileBytes` is the most it takes, and no key or plan lifts it. `reason` URL_TOO_LARGE: a `fileUrl` whose file is over the key's size. No `reason`: the request is over the key's own size. */
                 413: {
                     headers: {
                         [name: string]: unknown;
@@ -418,7 +447,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -430,12 +459,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -445,7 +488,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -545,7 +588,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -571,7 +614,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -759,7 +802,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `read` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -785,7 +828,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -876,7 +919,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `files:delete` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `files:delete` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -902,7 +945,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1332,7 +1375,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1365,7 +1408,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1441,7 +1484,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -1453,12 +1496,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -1468,7 +1525,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1711,7 +1768,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1744,7 +1801,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -1820,7 +1877,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -1832,12 +1889,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -1847,7 +1918,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2079,7 +2150,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2112,7 +2183,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2188,7 +2259,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -2200,12 +2271,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -2215,7 +2300,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2443,7 +2528,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2476,7 +2561,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2552,7 +2637,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -2564,12 +2649,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -2579,7 +2678,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2821,7 +2920,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2854,7 +2953,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -2930,7 +3029,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -2942,12 +3041,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -2957,7 +3070,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3187,7 +3300,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3220,7 +3333,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3296,7 +3409,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -3308,12 +3421,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -3323,7 +3450,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3557,7 +3684,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3590,7 +3717,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3666,7 +3793,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -3678,12 +3805,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -3693,7 +3834,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -3941,7 +4082,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. */
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3974,7 +4115,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET";
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4050,7 +4191,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
                 429: {
                     headers: {
                         /** @description The seconds to wait before sending the request again. */
@@ -4062,12 +4203,26 @@ export type paths = {
                             error?: string;
                             /** @description The limit the request went over, on the refusals that name one. */
                             limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
                                 /** @description The account's jobs queued or running. */
                                 jobsInFlight?: number;
                                 /** @description The cap the account is at: all, heavy or gpu. */
                                 load?: string;
                                 /** @description The most it may have under that cap. */
                                 maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
                             } & {
                                 [key: string]: unknown;
                             };
@@ -4077,7 +4232,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "MONTHLY_LIMIT_REACHED";
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4212,7 +4367,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `convert` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4238,7 +4393,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4366,7 +4521,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4392,7 +4547,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4517,7 +4672,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4543,7 +4698,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4680,7 +4835,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4706,7 +4861,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -4859,7 +5014,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4885,7 +5040,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
@@ -5011,7 +5166,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. */
+                /** @description The key may not make this call. `reason` INSUFFICIENT_SCOPE: the key does not have the `webhooks` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5037,7 +5192,7 @@ export type paths = {
                              * @description The code to match on. It is left out when the refusal has none; the description above says when.
                              * @enum {string}
                              */
-                            reason?: "INSUFFICIENT_SCOPE";
+                            reason?: "INSUFFICIENT_SCOPE" | "IP_NOT_ALLOWED";
                             /** @example FAILED */
                             status?: string;
                             statusCode?: number;
