@@ -16,11 +16,27 @@ export type ConvertAcceptedResponse = JsonOf<ConvertOperation["responses"][202]>
 /** A warning on a file that was accepted, such as a damaged slide; the result may miss that part. */
 export type Notice = NonNullable<ConvertCompletedResponse["notice"]>;
 
+type Switch = "true" | "false";
+
+/**
+ * The API spells some form switches as the strings "true" and "false" (`keepAllAudio`, `pageNumbers`, ...). The
+ * client sends a boolean as that same word, so each of them also takes `true` or `false`.
+ */
+type BooleanSwitches<T> = {
+  [K in keyof T]: [Exclude<T[K], undefined>] extends [Switch]
+    ? [Switch] extends [Exclude<T[K], undefined>]
+      ? T[K] | boolean
+      : T[K]
+    : T[K];
+};
+
 /**
  * Per-conversion options, named as the API names them. Which ones a pair takes is listed by
  * `formats.list()`; the API refuses an option a pair does not take.
  */
-export type ConversionOptions = Omit<ConvertForm, "file" | "fileUrl" | "webhookUrl" | "webhookSecret" | "outputFormat">;
+export type ConversionOptions = BooleanSwitches<
+  Omit<ConvertForm, "file" | "fileUrl" | "webhookUrl" | "webhookSecret" | "outputFormat">
+>;
 
 type JobStatusResponse = JsonOf<paths["/v1/jobs/{fileId}"]["get"]["responses"][200]>;
 
@@ -97,4 +113,6 @@ type OperationForm<N extends OperationName> = NonNullable<
 >["content"]["multipart/form-data"];
 
 /** An operation's options, named as the API names them (`order`, `splitAfter`, `language`, ...). */
-export type OperationOptions<N extends OperationName> = Omit<OperationForm<N>, "file" | "files" | "outputFormat">;
+export type OperationOptions<N extends OperationName> = BooleanSwitches<
+  Omit<OperationForm<N>, "file" | "files" | "outputFormat">
+>;
