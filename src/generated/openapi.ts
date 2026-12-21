@@ -33,7 +33,7 @@ export type paths = {
             requestBody: {
                 content: {
                     "multipart/form-data": {
-                        /** @description Audio bitrate in kbps, in place of the quality preset's. Lossy audio targets and the sound of a video; not WAV, ALAC or GIF. */
+                        /** @description Audio bitrate in kbps, in place of the quality preset's. Lossy audio targets and the sound of a video; not WAV, FLAC, AIFF, ALAC or GIF. */
                         audioBitrate?: number;
                         /**
                          * @description Audio codec. To MP4: aac (default), mp3 or opus; to M4A: aac (default) or alac (lossless).
@@ -109,6 +109,11 @@ export type paths = {
                          * @enum {string}
                          */
                         keepSubtitles?: "true" | "false";
+                        /**
+                         * @description The language of the comic's lettering, read with OCR (Tesseract pack): eng, deu, fra, spa, ind, por, jpn, chi_sim, ita. Default eng. Applies to TXT and PDB only.
+                         * @enum {string}
+                         */
+                        language?: "eng" | "deu" | "fra" | "spa" | "ind" | "por" | "jpn" | "chi_sim" | "ita";
                         /** @description The size in KB a video should come in under (MP4 and WebM); sets the video bitrate, so not with videoBitrate. */
                         maxFileSize?: number;
                         /** @description Ignored — the target travels in the URL path. */
