@@ -16,6 +16,11 @@ export type ConvertAcceptedResponse = JsonOf<ConvertOperation["responses"][202]>
 /** A warning on a file that was accepted, such as a damaged slide; the result may miss that part. */
 export type Notice = NonNullable<ConvertCompletedResponse["notice"]>;
 
+/** What `remove-metadata` took out of a picture and what it left, measured by reading the picture before and after. */
+export type MetadataReport = NonNullable<
+  JsonOf<paths["/v1/operations/remove-metadata"]["post"]["responses"][200]>["data"]
+>;
+
 type Switch = "true" | "false";
 
 /**

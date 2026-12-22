@@ -121,8 +121,8 @@ address), `URL_UNREACHABLE`, `URL_HTTP_ERROR`, `URL_WRONG_TYPE`, `URL_TIMEOUT`, 
 
 ### Other operations
 
-Merging PDFs, splitting one, OCR, compressing a PDF or an image and turning images into a PDF are operations. List
-them and their options, then run one:
+Merging PDFs, splitting one, OCR, compressing a PDF or an image, turning images into a PDF and removing a photo's
+metadata are operations. List them and their options, then run one:
 
 ```ts
 const operations = await novitora.operations.list(); // needs no API key
@@ -131,6 +131,11 @@ const merged = await novitora.operations.run({ name: "merge", files: ["cover.pdf
 await merged.saveTo("merged.pdf");
 
 const text = await novitora.operations.run({ name: "ocr", file: "scan.png", options: { language: "deu" } });
+
+const photo = await novitora.operations.run({ name: "remove-metadata", file: "photo.jpg" });
+await photo.saveTo("clean.jpg");
+console.log(photo.data?.removed); // what came out: the location, camera, author, dates and more, with their values
+console.log(photo.data?.left); // what is still in the file, such as its colour profile
 ```
 
 `run()` waits like `convert()`, takes the same `wait` option, and throws the same errors.

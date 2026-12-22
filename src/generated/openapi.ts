@@ -766,6 +766,77 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
+                            /** @description What `remove-metadata` took out and what it left, measured by reading the picture before and after. It is kept with the job and deleted with its files. Left out in the rare case the picture was cleaned but could not be read again. */
+                            data?: {
+                                /** @description The details the clean picture still holds, such as its colour profile, which keeps its colours right. */
+                                left: {
+                                    /**
+                                     * @description How many details of this kind there were.
+                                     * @example 4
+                                     */
+                                    count: number;
+                                    /** @description The details, at most 60 of a kind. */
+                                    fields: {
+                                        /**
+                                         * @description The tag's name in words.
+                                         * @example GPS Position
+                                         */
+                                        label: string;
+                                        /**
+                                         * @description The tag's name.
+                                         * @example GPSPosition
+                                         */
+                                        name: string;
+                                        /**
+                                         * @description Its value as text (at most 300 characters), or its size for a picture or a block of data.
+                                         * @example 51.556000 N, 0.165000 W
+                                         */
+                                        value: string;
+                                    }[];
+                                    /**
+                                     * @description What the details are about: `location`, `author`, `camera`, `dates`, `description`, `software`, `content_credentials`, `embedded_media`, `color_profile`, `orientation`, `resolution`, `technical`. A later release may add one.
+                                     * @example location
+                                     */
+                                    kind: string;
+                                }[];
+                                /** @description The details the picture held that the clean one does not, by kind. Empty when it held none. */
+                                removed: {
+                                    /**
+                                     * @description How many details of this kind there were.
+                                     * @example 4
+                                     */
+                                    count: number;
+                                    /** @description The details, at most 60 of a kind. */
+                                    fields: {
+                                        /**
+                                         * @description The tag's name in words.
+                                         * @example GPS Position
+                                         */
+                                        label: string;
+                                        /**
+                                         * @description The tag's name.
+                                         * @example GPSPosition
+                                         */
+                                        name: string;
+                                        /**
+                                         * @description Its value as text (at most 300 characters), or its size for a picture or a block of data.
+                                         * @example 51.556000 N, 0.165000 W
+                                         */
+                                        value: string;
+                                    }[];
+                                    /**
+                                     * @description What the details are about: `location`, `author`, `camera`, `dates`, `description`, `software`, `content_credentials`, `embedded_media`, `color_profile`, `orientation`, `resolution`, `technical`. A later release may add one.
+                                     * @example location
+                                     */
+                                    kind: string;
+                                }[];
+                                /** @description The SHA-256 of the clean picture. */
+                                sha256_after: string;
+                                /** @description The SHA-256 of the picture sent. */
+                                sha256_before: string;
+                                /** @description True when fields were left out or a value was cut to keep the answer short; each `count` is still the whole number. */
+                                truncated: boolean;
+                            };
                             downloadLink?: string;
                             fileId?: string;
                             fileName?: string;
@@ -3156,6 +3227,457 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
+                            /** @description Time-limited (1h) download URL. */
+                            downloadLink: string;
+                            fileId: string;
+                            fileName?: string;
+                            /** @description Present when the file was accepted with a warning the user should see: part of it is damaged, and the converted file will be missing what was there. If the conversion fails anyway, the job's failure is what to show. */
+                            notice?: {
+                                /**
+                                 * @description Machine-readable warning code: DAMAGED_SPREADSHEET, DAMAGED_DOCUMENT or DAMAGED_PRESENTATION.
+                                 * @example DAMAGED_PRESENTATION
+                                 */
+                                code: string;
+                                /**
+                                 * @description Warning to show the user, naming what is damaged.
+                                 * @example Slide 2 of this presentation is damaged and could not be read, so it may come out blank or with parts missing in the converted file. Check it against the original before you rely on it.
+                                 */
+                                message: string;
+                                /**
+                                 * @description DAMAGED_PRESENTATION only: the damaged slides' numbers in the order the deck shows them, when they could be told.
+                                 * @example [
+                                 *       2
+                                 *     ]
+                                 */
+                                slides?: number[];
+                            };
+                            /** @example completed */
+                            status: string;
+                            /** @example 200 */
+                            statusCode: number;
+                        };
+                    };
+                };
+                /** @description Still processing — poll the statusUrl */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            fileId: string;
+                            /** @description Present when the file was accepted with a warning the user should see: part of it is damaged, and the converted file will be missing what was there. If the conversion fails anyway, the job's failure is what to show. */
+                            notice?: {
+                                /**
+                                 * @description Machine-readable warning code: DAMAGED_SPREADSHEET, DAMAGED_DOCUMENT or DAMAGED_PRESENTATION.
+                                 * @example DAMAGED_PRESENTATION
+                                 */
+                                code: string;
+                                /**
+                                 * @description Warning to show the user, naming what is damaged.
+                                 * @example Slide 2 of this presentation is damaged and could not be read, so it may come out blank or with parts missing in the converted file. Check it against the original before you rely on it.
+                                 */
+                                message: string;
+                                /**
+                                 * @description DAMAGED_PRESENTATION only: the damaged slides' numbers in the order the deck shows them, when they could be told.
+                                 * @example [
+                                 *       2
+                                 *     ]
+                                 */
+                                slides?: number[];
+                            };
+                            /** @example processing */
+                            status: string;
+                            /** @example 202 */
+                            statusCode: number;
+                            /** @description Where to check the job: the path `/v1/jobs/{fileId}` on the API's own host, not a full URL. A job started with a signed URL gets a signed path, which works without a key for an hour. */
+                            statusUrl: string;
+                        };
+                    };
+                };
+                /** @description The request cannot be run as sent: not `multipart/form-data`, no file, a file that is not what its name says, or an option out of range (on a conversion, also an audio or video option it does not take). `message` says what to fix. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description No `x-api-key`, a key that is wrong or revoked, or a signed URL that expired or was changed. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The job cannot be paid for, so it is refused before it starts and nothing is charged. `reason` WALLET_EMPTY: the key's API wallet does not have enough credits left for it. `limit.needed` is what a job needs to start, `limit.balance` what the wallet has left and `limit.topUpUrl` where to add credits; add them and send the job again. Answered only while API jobs are paid for from the API wallet. */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The credits left in the wallet. */
+                                balance?: number;
+                                /** @description The fewest credits a job needs to start. */
+                                needed?: number;
+                                /** @description The account page where an admin adds credits and makes keys. */
+                                topUpUrl?: string;
+                                /**
+                                 * @description The wallet the job is paid from: the API wallet of the key's account.
+                                 * @enum {string}
+                                 */
+                                wallet?: "api";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "WALLET_EMPTY";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The key cannot start this job. `reason` INSUFFICIENT_SCOPE: the key does not have the `operations` scope this call needs (`limit.scope`; `limit.granted` lists the scopes it has). Nothing is counted or charged. A team member adds the scope to the key, or makes a key that has it, at novitora.com/account/api-keys. `reason` KEY_HAS_NO_WALLET: the key spends no API wallet, because it was made before API wallets, its maker left the team, or the team was deleted. Make a new key as a current member of a team with an API wallet at `limit.topUpUrl`. Answered only while API jobs are paid for from the API wallet. `reason` IP_NOT_ALLOWED: the key has an IP allow-list and the call came from an address that is not on it; `message` names the address the API saw. The key's owner edits the list on the account page (https://novitora.com/account/api-keys), and a change applies within a minute. A key without a list works from any address. Signed URLs are not checked against the list: the call that makes one (`GET /v1/sign`) is. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description The scopes the key holds. */
+                                granted?: ("read" | "convert" | "operations" | "files:delete" | "webhooks")[];
+                                /**
+                                 * @description The scope this call needs.
+                                 * @enum {string}
+                                 */
+                                scope?: "read" | "convert" | "operations" | "files:delete" | "webhooks";
+                                /** @description The account page where an admin adds credits and makes keys. */
+                                topUpUrl?: string;
+                                /**
+                                 * @description The wallet the job is paid from: the API wallet of the key's account.
+                                 * @enum {string}
+                                 */
+                                wallet?: "api";
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "INSUFFICIENT_SCOPE" | "KEY_HAS_NO_WALLET" | "IP_NOT_ALLOWED";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The path names no operation the API runs now, such as one it has stopped offering: `GET /v1/operations` lists the ones it does. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The request is too large. A request over 100 MB is refused before it reaches the API, with an HTML page rather than JSON, and some HTTP/2 clients see the stream reset instead: check the size before sending. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /** @description A code that stays the same, on the refusals that have one, such as URL_REFUSED or TOO_MANY_PAGES. */
+                            reason?: string;
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description The job failed: `reason` and `message` say why */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            fileId: string;
+                            /**
+                             * @description What went wrong, in words to show a person: the reason's message, or "Conversion failed" when the job has no reason.
+                             * @example This PDF needs its password to open. Unlock it first with our Unlock PDF tool, or enter the password if the tool asks for one, then try again.
+                             */
+                            message: string;
+                            /**
+                             * @description Why the job failed, when the converter recorded a reason: a code that stays the same, to act on, while `message` may be reworded. `x-failure-reasons` lists every reason with its message. A reason may be added, so treat one you do not know as a plain failure and show `message`.
+                             * @example PDF_ENCRYPTED
+                             */
+                            reason?: string;
+                            /** @example failed */
+                            status: string;
+                            /** @example 422 */
+                            statusCode: number;
+                        };
+                    };
+                };
+                /** @description Too many calls, so nothing was started. Wait the Retry-After header's seconds, then send it again. `reason` TOO_MANY_JOBS_IN_FLIGHT: the account already has as many jobs queued or running as it may (`limit.load` says which cap: all, heavy or gpu). `reason` KEY_SPENDING_CAP_REACHED: the key has spent, or holds for jobs still running, as many credits as its own spending cap allows for the UTC day or month (`limit.period`); nothing was held or charged and the wallet is untouched. `limit.creditsLeft` is what the key may still spend in that period, `limit.resetsAt` when the cap resets (the Retry-After header counts down to it) and `limit.capUrl` where the key's owner changes the cap. Answered only while API jobs are paid for from the API wallet. `reason` MONTHLY_LIMIT_REACHED: the account has used its API calls for the month and may call again on the first of the next month (UTC); it is answered only until API jobs are paid for from the API wallet, which replaces the monthly calls. No `reason`: the key's calls this minute. */
+                429: {
+                    headers: {
+                        /** @description The seconds to wait before sending the request again. */
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                /** @description KEY_SPENDING_CAP_REACHED: the account page where the key's owner changes its cap. */
+                                capUrl?: string;
+                                /** @description KEY_SPENDING_CAP_REACHED: the credits the key may still spend under that cap in the period. */
+                                creditsLeft?: number;
+                                /** @description The account's jobs queued or running. */
+                                jobsInFlight?: number;
+                                /** @description The cap the account is at: all, heavy or gpu. */
+                                load?: string;
+                                /** @description The most it may have under that cap. */
+                                maxJobsInFlight?: number;
+                                /**
+                                 * @description KEY_SPENDING_CAP_REACHED: the key's cap that was reached, for the UTC day or the UTC month.
+                                 * @enum {string}
+                                 */
+                                period?: "day" | "month";
+                                /**
+                                 * Format: date-time
+                                 * @description KEY_SPENDING_CAP_REACHED: when the cap resets (00:00 UTC, or the first of the next month).
+                                 */
+                                resetsAt?: string;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "TOO_MANY_JOBS_IN_FLIGHT" | "KEY_SPENDING_CAP_REACHED" | "MONTHLY_LIMIT_REACHED";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+                /** @description Not started for now and nothing was charged; send it again later. `reason` CREDITS_UNAVAILABLE: the key's API wallet could not be checked just then, so nothing was held or charged; send it again after the Retry-After header's seconds (60). It is answered only while API jobs are paid for from the API wallet. `reason` UPLOAD_CHECKS_BUSY: every reader that checks uploaded files is in use, so the file has not been checked yet; send the same request again after the Retry-After header's seconds (it can be refused again while they stay busy). With another reason, or no `reason`, a service the API needs was busy or could not be reached: send it again shortly. */
+                503: {
+                    headers: {
+                        /** @description The seconds to wait before sending the request again. */
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: string;
+                            /** @description The limit the request went over, on the refusals that name one. */
+                            limit?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description What was refused, in a sentence. It may be reworded, so do not match on it. */
+                            message?: string;
+                            /**
+                             * @description The code to match on. It is left out when the refusal has none; the description above says when.
+                             * @enum {string}
+                             */
+                            reason?: "CREDITS_UNAVAILABLE" | "UPLOAD_CHECKS_BUSY";
+                            /** @example FAILED */
+                            status?: string;
+                            statusCode?: number;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operations/remove-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a photo's metadata
+         * @description Takes the location, camera, author, date and other hidden details out of a JPG, PNG, WebP or TIFF, and answers what it took out and what it left. Authenticate with an `x-api-key` header. Answers like `POST /v1/convert`: the result's download link when the job finishes within the sync window (about 55 s), otherwise 202 and a `statusUrl` to poll. Counts against the account's standard jobs in flight.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /**
+                         * Format: binary
+                         * @description The file: .jpg, .jpeg, .png, .webp, .tif, .tiff.
+                         */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The job finished within the sync window */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description What `remove-metadata` took out and what it left, measured by reading the picture before and after. It is kept with the job and deleted with its files. Left out in the rare case the picture was cleaned but could not be read again. */
+                            data?: {
+                                /** @description The details the clean picture still holds, such as its colour profile, which keeps its colours right. */
+                                left: {
+                                    /**
+                                     * @description How many details of this kind there were.
+                                     * @example 4
+                                     */
+                                    count: number;
+                                    /** @description The details, at most 60 of a kind. */
+                                    fields: {
+                                        /**
+                                         * @description The tag's name in words.
+                                         * @example GPS Position
+                                         */
+                                        label: string;
+                                        /**
+                                         * @description The tag's name.
+                                         * @example GPSPosition
+                                         */
+                                        name: string;
+                                        /**
+                                         * @description Its value as text (at most 300 characters), or its size for a picture or a block of data.
+                                         * @example 51.556000 N, 0.165000 W
+                                         */
+                                        value: string;
+                                    }[];
+                                    /**
+                                     * @description What the details are about: `location`, `author`, `camera`, `dates`, `description`, `software`, `content_credentials`, `embedded_media`, `color_profile`, `orientation`, `resolution`, `technical`. A later release may add one.
+                                     * @example location
+                                     */
+                                    kind: string;
+                                }[];
+                                /** @description The details the picture held that the clean one does not, by kind. Empty when it held none. */
+                                removed: {
+                                    /**
+                                     * @description How many details of this kind there were.
+                                     * @example 4
+                                     */
+                                    count: number;
+                                    /** @description The details, at most 60 of a kind. */
+                                    fields: {
+                                        /**
+                                         * @description The tag's name in words.
+                                         * @example GPS Position
+                                         */
+                                        label: string;
+                                        /**
+                                         * @description The tag's name.
+                                         * @example GPSPosition
+                                         */
+                                        name: string;
+                                        /**
+                                         * @description Its value as text (at most 300 characters), or its size for a picture or a block of data.
+                                         * @example 51.556000 N, 0.165000 W
+                                         */
+                                        value: string;
+                                    }[];
+                                    /**
+                                     * @description What the details are about: `location`, `author`, `camera`, `dates`, `description`, `software`, `content_credentials`, `embedded_media`, `color_profile`, `orientation`, `resolution`, `technical`. A later release may add one.
+                                     * @example location
+                                     */
+                                    kind: string;
+                                }[];
+                                /** @description The SHA-256 of the clean picture. */
+                                sha256_after: string;
+                                /** @description The SHA-256 of the picture sent. */
+                                sha256_before: string;
+                                /** @description True when fields were left out or a value was cut to keep the answer short; each `count` is still the whole number. */
+                                truncated: boolean;
+                            };
                             /** @description Time-limited (1h) download URL. */
                             downloadLink: string;
                             fileId: string;
