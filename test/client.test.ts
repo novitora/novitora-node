@@ -847,6 +847,21 @@ describe("operations", () => {
     expect(calls[1]?.url.pathname).toBe("/v1/jobs/m1");
   });
 
+  it("hands back what remove-metadata took out, at once or after a wait", async () => {
+    const field = { name: "GPSPosition", label: "GPS Position", value: "51.5 N, 0.1 W" };
+    const data = { removed: [{ kind: "location", count: 1, fields: [field] }], left: [], truncated: false };
+    const accepted = { statusCode: 202, status: "processing", fileId: "f1", statusUrl: "/v1/jobs/f1" };
+    for (const replies of [
+      [json(200, { ...completed, data })],
+      [json(202, accepted), json(200, { ...completed, data })],
+    ]) {
+      const { novitora } = client(replies);
+      const clean = await novitora.operations.run({ name: "remove-metadata", file: png, wait: { pollInterval: 1 } });
+      expect(clean.data).toEqual(data);
+      expect(clean.toJSON()).toMatchObject({ data });
+    }
+  });
+
   it("sends one file as `file`, and reads a failed operation as a failed conversion", async () => {
     const { novitora, calls } = client([
       json(422, { statusCode: 422, status: "failed", fileId: "o1", reason: "PDF_ENCRYPTED", message: "Locked." }),

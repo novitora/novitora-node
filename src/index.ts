@@ -22,6 +22,7 @@ export type {
   DeleteFilesResponse,
   FormatsResponse,
   JobStatus,
+  MetadataReport,
   Notice,
   OperationInfo,
   OperationName,

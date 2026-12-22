@@ -11,6 +11,7 @@ import type {
   DeleteFilesResponse,
   FormatsResponse,
   JobStatus,
+  MetadataReport,
   Notice,
   OperationInfo,
   OperationName,
@@ -94,7 +95,7 @@ export type OperationFile = Uploadable | { file: Uploadable; filename?: string }
 
 /** What `operations.run()` takes. */
 export type RunOperationParams<N extends OperationName = OperationName> = {
-  /** The operation: `"merge"`, `"split"`, `"ocr"`, `"compress-pdf"`, `"compress-image"`, `"images-to-pdf"`. */
+  /** The operation: `"merge"`, `"split"`, `"ocr"`, `"compress-pdf"`, `"compress-image"`, `"images-to-pdf"`, `"remove-metadata"`. */
   name: N;
   /** Its options, named as the API names them; `operations.list()` says which ones it takes. */
   options?: OperationOptions<N>;
@@ -134,12 +135,14 @@ export class Conversion {
   readonly downloadLink: string;
   /** A warning about the input, such as a damaged slide the result is missing. */
   readonly notice: Notice | undefined;
+  /** What `remove-metadata` took out and what it left; other jobs have none. */
+  readonly data: MetadataReport | undefined;
   readonly requestId: string | undefined;
   readonly #client: APIClient;
 
   constructor(
     client: APIClient,
-    data: { fileId?: string; fileName?: string; downloadLink?: string; notice?: Notice },
+    data: { fileId?: string; fileName?: string; downloadLink?: string; notice?: Notice; data?: MetadataReport },
     requestId?: string,
   ) {
     if (!data.downloadLink) throw new NovitoraError("The API reported a finished conversion without a download link.");
@@ -148,6 +151,7 @@ export class Conversion {
     this.fileName = data.fileName ?? "converted";
     this.downloadLink = data.downloadLink;
     this.notice = data.notice;
+    this.data = data.data;
     this.requestId = requestId;
   }
 
@@ -195,6 +199,7 @@ export class Conversion {
       fileName: this.fileName,
       downloadLink: this.downloadLink,
       ...(this.notice ? { notice: this.notice } : {}),
+      ...(this.data ? { data: this.data } : {}),
     };
   }
 }
