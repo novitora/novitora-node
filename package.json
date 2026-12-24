@@ -62,7 +62,7 @@
     "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^24.10.0",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
