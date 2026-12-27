@@ -18,6 +18,7 @@ import { canWaitForOthers } from "./runtime.js";
 import {
   type CallSpec,
   type ClientOptions,
+  checkRequestOptions,
   keyed,
   pauseBefore,
   type RequestOptions,
@@ -218,6 +219,7 @@ export class Novitora {
 
   async #wait(first: Job | undefined, options: WaitOptions, until: number, id = first?.id): Promise<Job> {
     const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
+    checkRequestOptions(plain); // a job that has ended is not asked for
     const path = `/v1/jobs/${segment(id as string)}`;
     let job = first;
     let heard = now();

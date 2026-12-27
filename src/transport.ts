@@ -11,6 +11,7 @@ import {
   NovitoraError,
   retryAfterSeconds,
 } from "./errors.js";
+import { checkNames } from "./options.js";
 import { env, type FetchLike, inWebPage, runtime, surroundings } from "./runtime.js";
 import { VERSION } from "./version.js";
 
@@ -82,16 +83,7 @@ const REQUEST_OPTIONS = {
   headers: true,
 } satisfies Record<keyof RequestOptions, true>;
 
-/**
- * Refuses a name that does not exist. Without types nobody would notice a slip: `baseUrl` would send the files of a test
- * to the real API, and `idempotency_key` would start a second job.
- */
-const checkNames = (options: object, known: object): void => {
-  const unknown = Object.entries(options).filter(([name, value]) => value !== undefined && !Object.hasOwn(known, name));
-  if (unknown.length > 0) {
-    throw new NovitoraError(`There is no option called ${unknown.map(([name]) => name).join(", ")}.`);
-  }
-};
+export const checkRequestOptions = (options: RequestOptions): void => checkNames(options, REQUEST_OPTIONS);
 
 export type QueryValue = string | number | boolean | null | undefined;
 
@@ -274,7 +266,7 @@ export class Transport {
     read: (response: Response, opened: () => void, tried: number) => Promise<T>,
     key: string | undefined,
   ): Promise<T> {
-    checkNames(options, REQUEST_OPTIONS);
+    checkRequestOptions(options);
     const { url, own } = this.address(call);
     const body = call.body ?? (call.json === undefined ? undefined : JSON.stringify(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);

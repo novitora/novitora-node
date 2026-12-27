@@ -3,6 +3,7 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { NovitoraError, WebhookVerificationError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
+import { checkNames } from "./options.js";
 
 type Schemas = components["schemas"];
 
@@ -21,6 +22,14 @@ export interface VerifyWebhookOptions {
   /** The time in Unix seconds, for tests. */
   now?: number;
 }
+
+const OPTIONS = {
+  secret: true,
+  publicKeys: true,
+  endpointId: true,
+  tolerance: true,
+  now: true,
+} satisfies Record<keyof VerifyWebhookOptions, true>;
 
 /** The headers of a call: a `Headers` object, or a plain one as Node.js and most frameworks give it. */
 export type WebhookHeaders =
@@ -79,6 +88,7 @@ export const verifyWebhook = async (
   headers: WebhookHeaders,
   options: VerifyWebhookOptions,
 ): Promise<WebhookEvent> => {
+  checkNames(options, OPTIONS);
   const secrets = [options.secret ?? []].flat();
   const publicKeys = [options.publicKeys ?? []].flat();
   if (secrets.length === 0 && publicKeys.length === 0) {

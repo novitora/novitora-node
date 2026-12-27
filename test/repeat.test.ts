@@ -7,6 +7,7 @@ import { retryAfterSeconds } from "../src/errors.js";
 import {
   APIConnectionError,
   APIError,
+  fromPath,
   JobFailedError,
   NotFoundError,
   Novitora,
@@ -14,6 +15,7 @@ import {
   RateLimitError,
   ServerError,
   VERSION,
+  verifyWebhook,
 } from "../src/node.js";
 import { pauseBefore } from "../src/transport.js";
 import { type Answer, failure, job, json, serve } from "./server.js";
@@ -394,11 +396,15 @@ it("an option that does not exist is refused before anything is sent", async () 
     "There is no option called idempotency_key.",
   );
   await expect(novitora.wait("job_1", long as object)).rejects.toThrow("There is no option called maxwait.");
+  await expect(novitora.wait(job("succeeded") as never, long as object)).rejects.toThrow("option called maxwait");
   await expect(novitora.start("convert", INPUT, { maxWait: 5 } as object)).rejects.toThrow("option called maxWait");
   await expect(novitora.files.upload(new Blob(["pdf"]), mine as object)).rejects.toThrow("no option called");
   await expect((async () => await novitora.jobs.list({}, mine as object))()).rejects.toThrow("no option called");
   expect(seen).toHaveLength(0);
   await novitora.account.get({ wait: undefined } as object); // no value, so nobody expects anything of it
+  expect(() => fromPath("/tmp/upload-1", { filename: "a.docx" } as object)).toThrow("option called filename");
+  const old = { secret: "whsec_AAAA", toleranceSeconds: 30 };
+  await expect(verifyWebhook("{}", {}, old as object)).rejects.toThrow("option called toleranceSeconds");
 });
 
 it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, "60" as never])(

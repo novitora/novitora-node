@@ -226,14 +226,10 @@ export const download = async (
     },
     { highWaterMark: 0 },
   );
-  const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? "result";
-  const safe = given.split(/[\\/]/).pop();
   const type = first.headers.get("content-type");
-  return new Download(
-    !safe || safe === "." || safe === ".." ? "result" : safe,
-    size,
-    type,
-    stream,
-    !file && /^application\/zip\b/i.test(type ?? ""),
-  );
+  const isZip = !file && /^application\/zip\b/i.test(type ?? "");
+  const unnamed = isZip ? "result.zip" : "result";
+  const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
+  const safe = given.split(/[\\/]/).pop();
+  return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type, stream, isZip);
 };

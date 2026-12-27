@@ -498,16 +498,19 @@ it.each([1, 2])("a web page is not saved as a ZIP, as answer %i", async (place) 
 });
 
 it("a ZIP of several files is not saved under the name of a single one", async () => {
-  const headers = { "content-type": "application/zip", "content-disposition": 'attachment; filename="book.zip"' };
-  const { novitora, url } = await setup((_, response) => response.writeHead(200, headers).end("PK"));
+  const named = { "content-disposition": 'attachment; filename="book.zip"' };
+  const { novitora, url } = await setup((request, response) =>
+    response.writeHead(200, { "content-type": "application/zip", ...(request.path === "/d" ? named : {}) }).end("PK"),
+  );
   const several = job("succeeded", { output_count: 2, download_url: `${url}/d` });
   await expect(save(novitora.download(several as never), join(folder, "cover.jpg"))).rejects.toThrow("several files");
   expect(await readdir(folder)).toEqual([]);
   await save(novitora.download(several as never), join(folder, "all.ZIP"));
   await save(novitora.download(several as never), folder);
+  await save(novitora.download({ ...several, download_url: `${url}/unnamed` } as never), folder);
   // A single file may have any name, also when it is a ZIP itself.
   await save(novitora.download(result(url) as never), join(folder, "book.cbz"));
-  expect((await readdir(folder)).sort()).toEqual(["all.ZIP", "book.cbz", "book.zip"]);
+  expect((await readdir(folder)).sort()).toEqual(["all.ZIP", "book.cbz", "book.zip", "result.zip"]);
 });
 
 it("a download that the caller stops says so, and leaves nothing", async () => {
