@@ -1,7 +1,7 @@
 {
   "name": "@novitora/sdk",
   "version": "0.0.0-development",
-  "description": "Official Node.js and TypeScript library for the Novitora file conversion API.",
+  "description": "Official Node.js and TypeScript library for the Novitora API: convert, compress, merge and edit files.",
   "keywords": [
     "novitora",
     "file conversion",
@@ -23,9 +23,24 @@
   "author": "Uptraff Ltd <api@novitora.com>",
   "notice": "Official Novitora client by Uptraff Ltd (MIT-licensed client software and documentation; Novitora API, service, and brand remain proprietary to Uptraff Ltd - https://novitora.com/terms).",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/esm/node.js",
+    "./dist/esm/node-main.js",
+    "./dist/cjs/node.js",
+    "./dist/cjs/node-main.js"
+  ],
   "exports": {
     ".": {
+      "node": {
+        "import": {
+          "types": "./dist/esm/node-main.d.ts",
+          "default": "./dist/esm/node-main.js"
+        },
+        "require": {
+          "types": "./dist/cjs/node-main.d.ts",
+          "default": "./dist/cjs/node-main.js"
+        }
+      },
       "import": {
         "types": "./dist/esm/index.d.ts",
         "default": "./dist/esm/index.js"
@@ -35,9 +50,19 @@
         "default": "./dist/cjs/index.js"
       }
     },
+    "./node": {
+      "import": {
+        "types": "./dist/esm/node.d.ts",
+        "default": "./dist/esm/node.js"
+      },
+      "require": {
+        "types": "./dist/cjs/node.d.ts",
+        "default": "./dist/cjs/node.js"
+      }
+    },
     "./package.json": "./package.json"
   },
-  "main": "./dist/cjs/index.js",
+  "main": "./dist/cjs/node-main.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
   "files": [
@@ -47,7 +72,7 @@
     "NOTICE"
   ],
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.21"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -58,8 +83,10 @@
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",
     "pack:check": "node scripts/pack-check.mjs",
+    "runtimes:check": "node scripts/runtimes-check.mjs",
     "headers:write": "node scripts/check-headers.mjs --write",
-    "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check"
+    "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check",
+    "names:check": "node scripts/check-names.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

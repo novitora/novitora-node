@@ -1,6 +1,6 @@
 # @novitora/sdk
 
-> Official Node.js and TypeScript SDK for the Novitora file conversion API (`https://api.novitora.com/v1`), published by Uptraff Ltd (`https://novitora.com`).
+> Official Node.js and TypeScript library for the Novitora API (`https://api.novitora.com/v1`): converts, compresses, merges, splits and edits files. Published by Uptraff Ltd (`https://novitora.com`).
 
 ## Documentation and Key Files
 

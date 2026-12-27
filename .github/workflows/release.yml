@@ -46,6 +46,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run build
+      - run: npm run names:check
       - run: npm test
       - run: npm ci --ignore-scripts --prefix .release
       - name: semantic-release

@@ -1,31 +1,49 @@
 # AGENTS.md
 
-`@novitora/sdk`: the Node.js and TypeScript client for the Novitora file conversion API (`https://api.novitora.com/v1`).
-Zero runtime dependencies; ESM and CommonJS builds from one TypeScript source.
+`@novitora/sdk`: the Node.js and TypeScript library for the Novitora API (`https://api.novitora.com/v1`).
+No runtime dependencies; ES modules and CommonJS from one TypeScript source. `novitora-python` is its twin: the same
+names, rules and live tests. A change of behaviour here belongs there too.
 
 ## Commands
 
-- `npm ci --ignore-scripts`, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run pack:check`, `npm run notices:check`.
-- `npm run generate:check` fails when `src/generated/` is not what `openapi/openapi.json` produces;
-  `npm run generate -- --fetch` downloads the live spec and regenerates.
-- `npm run test:live` runs real conversions on that key's account against production with `NOVITORA_API_KEY`; run it only when asked.
+- `npm ci --ignore-scripts`, then `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`, `npm run pack:check`,
+  `npm run names:check`, `npm run notices:check`. `npm test` needs the build: one test starts a program of its own.
+- `npm run runtimes:check` sends, fetches and checks a webhook with the built package. Run the same script with `bun` and
+  `deno run -A` after any change to files or connections: both differ from Node.js in small things.
+- `npm run generate:check` fails when `src/generated/` is not what `openapi/openapi.json` and `names.json` produce;
+  `npm run generate -- --fetch` downloads the live document and generates again.
+- `npm run test:live` runs `test/live/` against `NOVITORA_BASE_URL` with `NOVITORA_API_KEY`. A test key is enough.
 
 ## Rules
 
-- Never edit `src/generated/`; change `scripts/generate.mjs` or the spec.
-- Starting a conversion is retried only on 429 and 503 (`retry: "refusals-only"`): any other retry could run a
-  conversion twice. Reads and deletes use `"idempotent"`.
-- Keep the public surface in `src/index.ts` backwards compatible within a major version; the major follows the API's
-  `/v1`.
+- **Generated:** never edit `src/generated/`; change `scripts/generate.mjs`, the document or `names.json`.
+- **Public names** stand in `names.json`, the same file in every language. A name of a release never goes away without a
+  new first number. That number belongs to this library and has nothing to do with `/v1`.
+- **Never twice:** every start and upload carries a repeat key, the same one on each try, and it stands on the error when
+  all tries were in vain. `ONE_REQUEST` in `src/files.ts` never changes: it decides what a repeat looks like.
+- **One layer repeats:** three tries in all, in `Transport.send()`. Only two places count for themselves and send once
+  below: a download, three tries for each break after which it got on (`PROGRESS`), and waiting for a job, which goes on
+  for five minutes or `maxWait`.
+- **Nothing prints the key:** it stands in a `#private` field, and no message quotes it.
+- **Text is never a path.** `file` takes links and ids as text; a file of the disk only through `fromPath()`. Otherwise
+  an address from a stranger could send a server's own files.
+- **The key goes to `baseURL` only,** never along a redirect, to an upload address or to a result link.
+- **Newer than this library:** unknown tools, fields, states and codes pass through. Never add a list of formats.
+- **Web pages:** nothing from Node.js in what `src/index.ts` loads, and no header of ours inside a page. What needs a
+  disk or a socket stands in `src/node.ts` and `src/node-fetch.ts`.
+- **Cloudflare Workers:** no request may wait for another one. A request whose visitor has left stops in the middle, its
+  `finally` included, so what it holds never comes back (`canWaitForOthers()` in `src/runtime.ts`).
 - The repository's version stays `0.0.0-development`; `scripts/set-version.mjs` sets the real one at release.
-- Conventional Commits; a `feat` or `fix` on `main` releases (`.releaserc.json`, `.github/workflows/release.yml`).
+- Conventional Commits; a `feat` or `fix` on `main` releases (`.releaserc.json`, `.github/workflows/release.yml`). A
+  commit that is marked as breaking stops the release: a person decides about a new first number.
 - No API keys or tokens in the repository, tests or logs.
 
 ## Layout
 
-`src/` client (`client.ts` operations, `core.ts` HTTP, retries and auth, `errors.ts`, `uploads.ts`), `src/generated/`
-generated types, `scripts/` generator, build and release helpers, `test/` unit tests with a fake `fetch`,
-`test/live/` production checks, `.release/` pinned release tooling.
+`src/client.ts` run, start, wait, upload, download · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
+file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call ·
+`src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
+`test/live/` the list every language runs.
 
 ## Ownership, Licence Boundary, and Attribution
 

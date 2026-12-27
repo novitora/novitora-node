@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { AbortError, APIConnectionError, APIError, NovitoraError } from "./errors.js";
+import type { components } from "./generated/openapi.js";
+import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
+
+type Schemas = components["schemas"];
+/** A job or a file, as the API gave it, or its id. */
+export type DownloadSource = Schemas["Job"] | Schemas["FileObject"] | string;
+
+/** This long without a single byte, and the connection counts as broken. */
+const SILENCE_MS = 60_000;
+/** After this many bytes from one connection its break is a new one, with three tries of its own. */
+const PROGRESS = 64 * 1024;
+
+const nameIn = (header: string | null): string | undefined => {
+  const encoded = header?.match(/filename\*\s*=\s*utf-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+      // Broken encoding: the plain name is as good.
+    }
+  }
+  return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
+};
+
+/** A result on its way to you. Read it once: as a stream, as bytes or as text. */
+export class Download {
+  constructor(
+    /** A plain file name, safe to save as it is. */
+    readonly name: string,
+    /** Bytes, or null when the server did not say. */
+    readonly size: number | null,
+    readonly contentType: string | null,
+    /** The bytes as they come. When the connection breaks it goes on where it stopped. */
+    readonly stream: ReadableStream<Uint8Array>,
+  ) {}
+
+  async blob(): Promise<Blob> {
+    return new Response(this.stream, { headers: { "content-type": this.contentType ?? "" } }).blob();
+  }
+
+  async bytes(): Promise<Uint8Array> {
+    return new Uint8Array(await new Response(this.stream).arrayBuffer());
+  }
+
+  async text(): Promise<string> {
+    return new Response(this.stream).text();
+  }
+}
+
+interface Place {
+  call: CallSpec;
+  /** Of a single file. A ZIP is packed when it is asked for, so nobody knows its size before. */
+  file: { name: string; size: number | null } | undefined;
+}
+
+/** Where the bytes are: the link, or the API itself when there is none. */
+const placeOf = async (client: Transport, source: DownloadSource, options: RequestOptions): Promise<Place> => {
+  let thing: Schemas["Job"] | Schemas["FileObject"];
+  if (typeof source !== "string") thing = source;
+  else if (source.startsWith("job_")) {
+    thing = await client.json<Schemas["Job"]>({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
+  } else
+    thing = await client.json<Schemas["FileObject"]>({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
+
+  const isJob = "outputs" in thing;
+  if (isJob) {
+    const job = thing as Schemas["Job"];
+    if (job.status === "succeeded" && job.output_count === 0) {
+      throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
+    }
+    const results = job.outputs.filter((file) => file.label === null);
+    const call: CallSpec = job.download_url
+      ? { method: "GET", path: job.download_url, auth: false }
+      : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
+    return { call, file: results.length === 1 ? results[0] : undefined };
+  }
+  const file = thing as Schemas["FileObject"];
+  const call: CallSpec = file.url
+    ? { method: "GET", path: file.url, auth: false }
+    : { method: "GET", path: `/v1/files/${segment(file.id)}/content` };
+  return { call, file };
+};
+
+/** A network can answer with a page of its own, to sign in or to say no. Saved as `report.pdf` it would pass for the result. */
+const notTheResult = (why: string): NovitoraError => new NovitoraError(`This is not the result: ${why}.`);
+
+export const download = async (
+  client: Transport,
+  source: DownloadSource,
+  options: RequestOptions,
+): Promise<Download> => {
+  const { call, file } = await placeOf(client, source, options);
+  // Packed bytes would have other places than those a broken download asks for again.
+  const plain = { ...call, headers: { "accept-encoding": "identity" } };
+  const open = (from: number, mark: string | null, own = options) =>
+    client.send(
+      from === 0
+        ? plain
+        : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...(mark ? { "if-range": mark } : {}) } },
+      own,
+      async (response, opened, before) => {
+        opened();
+        tried = Math.max(tried, before); // the tries before the first byte count as well
+        return response;
+      },
+    );
+
+  let size = file?.size ?? null;
+  let strong: string | null = null;
+  let packed = false;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let received = 0;
+  let since = 0; // where the connection that is open now began
+  let tried = 1;
+  let skip = 0;
+
+  /** Looks at an answer before any of its bytes count: is it the result, or the rest of what is here already? */
+  const check = ({ status, headers }: Response): void => {
+    const tag = headers.get("etag");
+    if (received > 0) {
+      if (tag !== strong) throw new NovitoraError("The file changed while it was being downloaded.");
+      skip = status === 206 ? 0 : received;
+      if (status !== 206) return;
+      const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
+      if (Number(start) !== received)
+        throw new NovitoraError("The server sent another part of the file than asked for.");
+      // It may send less than was asked for, and end as if that were all. Only the whole length tells.
+      if (whole) size ??= Number(whole);
+      if (size === null) throw new NovitoraError("The server does not say how much of the file is missing.");
+      return;
+    }
+    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity/i, ""));
+    const length = headers.get("content-length");
+    const told = length !== null && !packed ? Number(length) : null;
+    size ??= told;
+    if (!file && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
+      throw notTheResult("a web page came instead of the files");
+    if (told !== null && told !== size) throw notTheResult(`${told} bytes came, and it has ${size}`);
+    strong = tag && !tag.startsWith("W/") ? tag : null;
+  };
+  const take = async (response: Response): Promise<void> => {
+    try {
+      check(response);
+    } catch (error) {
+      await response.body?.cancel().catch(() => {});
+      throw error;
+    }
+    reader = response.body?.getReader();
+    since = received;
+  };
+
+  const first = await open(0, null);
+  await take(first);
+
+  // Counts the tries itself, so the request below it is sent once each time.
+  const askAgain = async (cause: unknown): Promise<Response> => {
+    for (let last = cause; ; ) {
+      if (options.signal?.aborted) throw new AbortError();
+      const answer = last instanceof APIError ? last : undefined;
+      const pause = answer && !answer.retryable ? undefined : pauseBefore(tried, answer?.headers);
+      // Without its mark nobody can tell whether the rest still belongs to the same file.
+      const lost = packed || (received > 0 && !strong) || !client.repeats(options);
+      if (lost || tried >= TRIES || pause === undefined) {
+        throw last instanceof NovitoraError ? last : new APIConnectionError("The download broke off.", { cause: last });
+      }
+      await sleep(pause, options.signal);
+      tried++;
+      try {
+        return await open(received, strong, { ...options, retries: false });
+      } catch (error) {
+        last = error;
+      }
+    }
+  };
+
+  const readOn = async (): Promise<Uint8Array | undefined> => {
+    for (;;) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const silence = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
+        });
+        const part = reader ? await Promise.race([reader.read(), silence]) : { done: true as const, value: undefined };
+        if (part.done) {
+          const missing = Math.max(skip, (size ?? 0) - received);
+          if (missing > 0) throw new Error(`${missing} bytes are missing`);
+          return undefined;
+        }
+        let bytes = part.value;
+        if (skip > 0) {
+          const cut = Math.min(skip, bytes.length);
+          skip -= cut;
+          bytes = bytes.subarray(cut);
+        }
+        if (bytes.length === 0) continue;
+        received += bytes.length;
+        if (size !== null && received > size) throw notTheResult(`more than its ${size} bytes came`);
+        if (received - since >= PROGRESS) tried = 1;
+        return bytes;
+      } catch (cause) {
+        await reader?.cancel().catch(() => {});
+        if (cause instanceof NovitoraError) throw cause;
+        await take(await askAgain(cause));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  };
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const bytes = await readOn();
+        if (bytes) controller.enqueue(bytes);
+        else controller.close();
+      },
+      async cancel(reason) {
+        await reader?.cancel(reason);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? "result";
+  const safe = given.split(/[\\/]/).pop();
+  return new Download(
+    !safe || safe === "." || safe === ".." ? "result" : safe,
+    size,
+    first.headers.get("content-type"),
+    stream,
+  );
+};
