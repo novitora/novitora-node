@@ -385,6 +385,22 @@ it("a key that no request can carry is refused at once, without repeating it", a
   expect(seen[0]?.headers.authorization).toBe("Bearer nvt_live_eu_x");
 });
 
+it("an option that does not exist is refused before anything is sent", async () => {
+  const made = () => new Novitora({ apiKey: "nvt_test_eu_x", baseUrl: "http://127.0.0.1:1" } as object);
+  expect(made).toThrow("There is no option called baseUrl.");
+  const { novitora, seen } = await setup((_, response) => json(response, 200, job("succeeded")));
+  const [mine, long] = [{ idempotency_key: "mine" }, { maxwait: 5, signal: undefined }];
+  await expect(novitora.run("convert", INPUT, mine as object)).rejects.toThrow(
+    "There is no option called idempotency_key.",
+  );
+  await expect(novitora.wait("job_1", long as object)).rejects.toThrow("There is no option called maxwait.");
+  await expect(novitora.start("convert", INPUT, { maxWait: 5 } as object)).rejects.toThrow("option called maxWait");
+  await expect(novitora.files.upload(new Blob(["pdf"]), mine as object)).rejects.toThrow("no option called");
+  await expect((async () => await novitora.jobs.list({}, mine as object))()).rejects.toThrow("no option called");
+  expect(seen).toHaveLength(0);
+  await novitora.account.get({ wait: undefined } as object); // no value, so nobody expects anything of it
+});
+
 it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, "60" as never])(
   "a time limit of %s is refused at once",
   async (timeout) => {

@@ -59,6 +59,12 @@ export const save = async (result: Download | Promise<Download>, path: string): 
   const target = resolve(isFolder ? join(path, basename(download.name)) : path);
   const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
   try {
+    if (download.isZip && !/\.zip$/i.test(target)) {
+      throw new NovitoraError(
+        "The result is several files, so it comes as a ZIP. End the path with .zip, or take the files of " +
+          "`jobs.outputs(id)` one by one.",
+      );
+    }
     const there = await stat(target).catch(() => undefined);
     // As root, the result would take the place of a device, such as /dev/null. A link to a file is replaced, never
     // followed: in a folder that others can write to, it could lead to any file of this user.

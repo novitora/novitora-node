@@ -36,6 +36,8 @@ export class Download {
     readonly contentType: string | null,
     /** The bytes as they come. When the connection breaks it goes on where it stopped. */
     readonly stream: ReadableStream<Uint8Array>,
+    /** True when a job has several files, and this is a ZIP with all of them. */
+    readonly isZip: boolean = false,
   ) {}
 
   async blob(): Promise<Blob> {
@@ -226,10 +228,12 @@ export const download = async (
   );
   const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? "result";
   const safe = given.split(/[\\/]/).pop();
+  const type = first.headers.get("content-type");
   return new Download(
     !safe || safe === "." || safe === ".." ? "result" : safe,
     size,
-    first.headers.get("content-type"),
+    type,
     stream,
+    !file && /^application\/zip\b/i.test(type ?? ""),
   );
 };

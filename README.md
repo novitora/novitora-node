@@ -68,9 +68,9 @@ await novitora.run("convert", { file: film, to: "mp4" });
 await novitora.run("convert", { file: film, to: "mp3" });
 ```
 
-Files of up to 20 MB travel with the job, and `jobs.delete()` deletes them with it. Bigger ones, and those you upload,
-are sent on their own; `files.delete(id)` deletes such a file before its 24 hours are over. The job has the id in
-`inputs`.
+Files of up to 20 MB in all travel with the job, and `jobs.delete()` deletes them with it. Bigger ones, those beside a
+link or an id, and those you upload are sent on their own; `files.delete(id)` deletes such a file before its 24 hours
+are over. The job has the id in `inputs`.
 
 ## Wait, or don't
 
@@ -91,11 +91,11 @@ await novitora.wait(id);
 ```ts
 await save(novitora.download(job), "out/"); // a folder, made when it is missing: the file keeps its name
 const bytes = await (await novitora.download(job)).bytes();
-for (const file of job.outputs) await save(novitora.download(file), "out/");
+for await (const file of novitora.jobs.outputs(job.id)) await save(novitora.download(file), "out/");
 ```
 
-A job with several files gives a ZIP. A download that breaks goes on where it stopped. Results are deleted after 24
-hours.
+A job with several files gives a ZIP, and the loop gives them one by one: `job.outputs` has only the first 100. A
+download that breaks goes on where it stopped. Results are deleted after 24 hours.
 
 ## Never pay twice
 
@@ -151,8 +151,8 @@ with `req.body` and `req.headers`. The same event can come twice, so skip an `id
 answer and is not shown again. To hear about a single job, name an address in its `webhook_url`: those calls are signed
 with another secret, the one in `novitora.jobs.webhookSecret()`.
 
-Want no secret to keep? Pass `publicKeys`, the list from `novitora.webhooks.publicKeys()`, and as `endpointId` the
-webhook's `id`.
+Want no secret to keep? Pass `publicKeys: (await novitora.webhooks.publicKeys()).public_keys`, and as `endpointId` the
+webhook's `id`, or for a job's own `webhook_url` the `webhook_endpoint_id` of `novitora.account.get()`.
 
 ## Everything else
 

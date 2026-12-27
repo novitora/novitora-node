@@ -139,8 +139,10 @@ export class Novitora {
     options?: WaitOptions,
   ): Promise<Job>;
   async run(tool: string, input: Record<string, unknown>, options: WaitOptions = {}): Promise<Job> {
-    const until = deadline(options.maxWait);
-    const job = await this.#start(tool, input, options, until);
+    const { maxWait, onUpdate, ...plain } = options;
+    const until = deadline(maxWait);
+    const job = await this.#start(tool, input, plain, until);
+    onUpdate?.(job);
     return this.#wait(job, options, until);
   }
 
@@ -194,14 +196,13 @@ export class Novitora {
   }
 
   /** With `until`, the answer may wait for the end of the job, as long as there is time. */
-  async #start(tool: string, input: Record<string, unknown>, options: WaitOptions, until = now()): Promise<Job> {
+  async #start(tool: string, input: Record<string, unknown>, options: RequestOptions, until = now()): Promise<Job> {
     if (typeof input !== "object" || input === null)
       throw new NovitoraError("The second value is an object with the tool's fields.");
-    const { maxWait: _, onUpdate, ...plain } = options;
     const path = `/v1/tools/${segment(tool)}`;
-    const key = repeatKeyOf(plain);
-    const job = await keyed(key, async () => {
-      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), plain);
+    const key = repeatKeyOf(options);
+    return keyed(key, async () => {
+      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), options);
       const hold = Math.min(HOLD_SECONDS, secondsLeft(until)); // of what the uploads have left over
       const call: CallSpec = {
         method: "POST",
@@ -211,10 +212,8 @@ export class Novitora {
         ...("body" in body ? { headers: { "content-type": body.body.type } } : {}),
         ...(hold > 0 ? { query: { wait: hold }, hold } : {}),
       };
-      return this.#client.json<Job>(call, { ...plain, idempotencyKey: key });
+      return this.#client.json<Job>(call, { ...options, idempotencyKey: key });
     });
-    onUpdate?.(job);
-    return job;
   }
 
   async #wait(first: Job | undefined, options: WaitOptions, until: number, id = first?.id): Promise<Job> {

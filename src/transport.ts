@@ -64,6 +64,35 @@ export interface RequestOptions {
   headers?: Record<string, string>;
 }
 
+const CLIENT_OPTIONS = {
+  apiKey: true,
+  baseURL: true,
+  timeout: true,
+  retries: true,
+  fetch: true,
+  headers: true,
+  userAgent: true,
+  dangerouslyAllowBrowser: true,
+} satisfies Record<keyof ClientOptions, true>;
+const REQUEST_OPTIONS = {
+  signal: true,
+  timeout: true,
+  retries: true,
+  idempotencyKey: true,
+  headers: true,
+} satisfies Record<keyof RequestOptions, true>;
+
+/**
+ * Refuses a name that does not exist. Without types nobody would notice a slip: `baseUrl` would send the files of a test
+ * to the real API, and `idempotency_key` would start a second job.
+ */
+const checkNames = (options: object, known: object): void => {
+  const unknown = Object.entries(options).filter(([name, value]) => value !== undefined && !Object.hasOwn(known, name));
+  if (unknown.length > 0) {
+    throw new NovitoraError(`There is no option called ${unknown.map(([name]) => name).join(", ")}.`);
+  }
+};
+
 export type QueryValue = string | number | boolean | null | undefined;
 
 export interface CallSpec {
@@ -149,6 +178,7 @@ export class Transport {
   private readonly guarded: boolean;
 
   constructor(options: ClientOptions = {}) {
+    checkNames(options, CLIENT_OPTIONS);
     const given = options.apiKey === undefined ? env("NOVITORA_API_KEY") : options.apiKey;
     this.#apiKey = typeof given === "string" ? given.trim() : given;
     const address = options.baseURL ?? env("NOVITORA_BASE_URL");
@@ -244,6 +274,7 @@ export class Transport {
     read: (response: Response, opened: () => void, tried: number) => Promise<T>,
     key: string | undefined,
   ): Promise<T> {
+    checkNames(options, REQUEST_OPTIONS);
     const { url, own } = this.address(call);
     const body = call.body ?? (call.json === undefined ? undefined : JSON.stringify(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
