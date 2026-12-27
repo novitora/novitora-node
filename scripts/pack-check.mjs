@@ -33,6 +33,9 @@ try {
     "dist/cjs/index.js",
     "dist/cjs/index.d.ts",
     "dist/cjs/package.json",
+    ...["node", "node-main"].flatMap((name) =>
+      ["esm", "cjs"].flatMap((kind) => [`dist/${kind}/${name}.js`, `dist/${kind}/${name}.d.ts`]),
+    ),
   ];
   for (const path of required) if (!files.includes(path)) fail(`${path} is missing from the package`);
   const stray = files.filter((path) => !/^(LICENSE|NOTICE|README\.md|package\.json|dist\/.+)$/.test(path));
@@ -63,6 +66,19 @@ try {
   ).trim();
   if (esm !== packed.version || cjs !== packed.version)
     fail(`VERSION is ${esm} / ${cjs}, package is ${packed.version}`);
+
+  for (const program of [
+    [
+      "--input-type=module",
+      "-e",
+      'import { fromPath, Novitora, save } from "@novitora/sdk/node"; if (![fromPath, Novitora, save].every((one) => typeof one === "function")) process.exit(2);',
+    ],
+    [
+      "-e",
+      'const { fromPath, Novitora, save } = require("@novitora/sdk/node"); if (![fromPath, Novitora, save].every((one) => typeof one === "function")) process.exit(2);',
+    ],
+  ])
+    run("node", program, project);
 
   console.log(
     `pack-check: ${packed.filename} ok, ${files.length} files, ${packed.size} bytes, loads as ESM and CommonJS`,

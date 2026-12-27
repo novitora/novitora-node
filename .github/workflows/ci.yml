@@ -24,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the last release, to compare the public names with
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -32,10 +33,49 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
+      - run: npm test
       - run: npm run pack:check
+      - run: npm run runtimes:check
+      - name: The same in Bun and Deno
+        if: matrix.node == 26
+        env:
+          BUN: https://github.com/oven-sh/bun/releases/download/bun-v1.4.2/bun-linux-x64.zip
+          BUN_SHA256: 36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a913
+          DENO: https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
+          DENO_SHA256: c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490
+        run: |
+          cd "$(mktemp -d)"
+          curl -fsSL --retry 3 -o bun.zip "$BUN"
+          curl -fsSL --retry 3 -o deno.zip "$DENO"
+          printf '%s  %s\n' "$BUN_SHA256" bun.zip "$DENO_SHA256" deno.zip | sha256sum --check --strict
+          unzip -q -j bun.zip && unzip -q deno.zip
+          PATH="$PWD:$PATH" && cd "$GITHUB_WORKSPACE"
+          bun scripts/runtimes-check.mjs
+          deno run -A scripts/runtimes-check.mjs
       - name: Generated types match the committed spec
         run: npm run generate:check
+      - name: No public name of the last release is gone
+        run: npm run names:check
       - name: Ownership notices and source headers are intact
         run: npm run notices:check
+
+  systems:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: npm run runtimes:check

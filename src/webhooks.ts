@@ -1,195 +1,158 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import type { APIClient, RequestOptions } from "./core.js";
 import { NovitoraError, WebhookVerificationError } from "./errors.js";
-import type {
-  WebhookDelivery,
-  WebhookEndpoint,
-  WebhookEndpointParams,
-  WebhookEndpointWithSecret,
-  WebhookEvent,
-  WebhookResendResponse,
-} from "./types.js";
+import type { components } from "./generated/openapi.js";
+import { checkNames } from "./options.js";
 
-/** How old a signature's timestamp may be, in seconds, before `verifyWebhook()` refuses it: the API's 5 minutes. */
-export const WEBHOOK_TOLERANCE_SECONDS = 300;
+type Schemas = components["schemas"];
 
-/** The header that carries a webhook's signature: `t=<unix seconds>,v1=<hex HMAC-SHA256>`. */
-export const WEBHOOK_SIGNATURE_HEADER = "x-novitora-signature";
+/** What a webhook brings. For every type that starts with `job.`, `data` is the job. Skip a type you do not know. */
+export type WebhookEvent = Schemas["WebhookEvent"] & { data: Schemas["Job"] };
 
 export interface VerifyWebhookOptions {
-  /** Seconds a signature's timestamp may differ from now. 300 by default; the API retries with a fresh one. */
+  /** The webhook's secret (`whsec_…`), or several while you change it. */
+  secret?: string | readonly string[];
+  /** Instead of a secret: the list in `(await webhooks.publicKeys()).public_keys`. One that fits is enough. */
+  publicKeys?: string | readonly string[];
+  /** Goes with `publicKeys`: the webhook's id, or `webhook_endpoint_id` of `account.get()` for a job's own `webhook_url`. */
+  endpointId?: string;
+  /** Seconds the call may be old, or early, 0 or more. 300 when left out. */
   tolerance?: number;
-  /** The current time in unix seconds, for tests. */
+  /** The time in Unix seconds, for tests. */
   now?: number;
 }
 
+const OPTIONS = {
+  secret: true,
+  publicKeys: true,
+  endpointId: true,
+  tolerance: true,
+  now: true,
+} satisfies Record<keyof VerifyWebhookOptions, true>;
+
+/** The headers of a call: a `Headers` object, or a plain one as Node.js and most frameworks give it. */
+export type WebhookHeaders =
+  | { get(name: string): string | null | undefined }
+  | Record<string, string | readonly string[] | undefined>;
+
+const MOST_SIGNATURES = 20;
 const encoder = new TextEncoder();
 
-const bytesOf = (rawBody: string | Uint8Array | ArrayBuffer): Uint8Array => {
-  if (typeof rawBody === "string") return encoder.encode(rawBody);
-  if (rawBody instanceof ArrayBuffer) return new Uint8Array(rawBody);
-  if (ArrayBuffer.isView(rawBody)) return new Uint8Array(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength);
-  // A verification error, so a receiver answers 400: a body parser that skipped the request (another Content-Type,
-  // an empty body) leaves `{}` or undefined here, and the sender chose that, not the receiver's code.
+const headerIn = (headers: WebhookHeaders, name: string): string => {
+  let value: unknown;
+  if (typeof headers.get === "function") value = (headers.get as (name: string) => unknown)(name);
+  else {
+    for (const [key, one] of Object.entries(headers)) if (key.toLowerCase() === name) value = one;
+  }
+  if (typeof value !== "string" || !value) throw new WebhookVerificationError(`The call has no ${name} header.`);
+  return value;
+};
+
+const bytesOf = (body: unknown): Uint8Array => {
+  if (typeof body === "string") return encoder.encode(body);
+  if (body instanceof ArrayBuffer) return new Uint8Array(body);
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
   throw new WebhookVerificationError(
-    "Pass verifyWebhook() the raw request body as a string or bytes, before any JSON parsing: a parsed and " +
-      "re-serialised body no longer matches its signature.",
+    "Give verifyWebhook() the body as it arrived, as text or bytes, before anything parses it as JSON.",
   );
 };
 
-const hexOf = (bytes: ArrayBuffer): string =>
-  Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+const decode = (text: string): Uint8Array<ArrayBuffer> | undefined => {
+  try {
+    return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+  } catch {
+    return undefined;
+  }
+};
 
-/** Compares two strings in time that depends only on their length, so a guess learns nothing from timing. */
-const constantTimeEqual = (a: string, b: string): boolean => {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
+const signed = (parts: string[], body: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const head = encoder.encode(`${parts.join(".")}.`);
+  const all = new Uint8Array(head.length + body.length);
+  all.set(head);
+  all.set(body, head.length);
+  return all;
 };
 
 /**
- * Checks that a webhook request came from Novitora and returns its event. Pass the raw body exactly as it
- * arrived, the `X-Novitora-Signature` header and the endpoint's secret (`whsec_...`, from `webhooks.create()`)
- * or the job's `webhookSecret`. Throws `WebhookVerificationError` when the request must be refused: answer it
- * with 400 and do not act on it. Deliveries can repeat, so drop an event whose `id` you have already handled.
+ * Checks that a call to your webhook came from Novitora, and gives its event. Throws `WebhookVerificationError` when it
+ * did not: answer 400 and do nothing else. The same event can come twice, so skip an `id` you have had.
  *
  * ```ts
- * const event = await verifyWebhook(rawBody, request.headers.get("x-novitora-signature"), secret);
- * if (event.type === "job.completed") console.log(event.data.downloadLink);
+ * const event = await verifyWebhook(await request.text(), request.headers, { secret });
+ * if (event.type === "job.succeeded") console.log(event.data.download_url);
  * ```
  */
-export async function verifyWebhook(
-  rawBody: string | Uint8Array | ArrayBuffer,
-  header: string | null | undefined,
-  secret: string,
-  options: VerifyWebhookOptions = {},
-): Promise<WebhookEvent> {
-  if (typeof secret !== "string" || secret === "") {
-    throw new NovitoraError("Pass verifyWebhook() the endpoint's or the job's webhook secret.");
+export const verifyWebhook = async (
+  body: string | Uint8Array | ArrayBuffer,
+  headers: WebhookHeaders,
+  options: VerifyWebhookOptions,
+): Promise<WebhookEvent> => {
+  checkNames(options, OPTIONS);
+  const secrets = [options.secret ?? []].flat();
+  const publicKeys = [options.publicKeys ?? []].flat();
+  if (secrets.length === 0 && publicKeys.length === 0) {
+    throw new NovitoraError("verifyWebhook() needs the webhook's `secret`, or `publicKeys` with `endpointId`.");
   }
-  const body = bytesOf(rawBody);
-  if (typeof header !== "string" || header.trim() === "") {
-    throw new WebhookVerificationError("The request has no X-Novitora-Signature header.");
-  }
-
-  let timestamp: number | undefined;
-  const signatures: string[] = [];
-  for (const part of header.split(",")) {
-    const pair = part.trim();
-    const equals = pair.indexOf("=");
-    if (equals < 0) continue;
-    const key = pair.slice(0, equals);
-    const value = pair.slice(equals + 1);
-    if (key === "t" && /^\d{1,12}$/.test(value)) timestamp = Number(value);
-    if (key === "v1" && /^[0-9a-f]{64}$/i.test(value)) signatures.push(value.toLowerCase());
-  }
-  if (timestamp === undefined || signatures.length === 0) {
-    throw new WebhookVerificationError("The X-Novitora-Signature header is not t=<seconds>,v1=<signature>.");
-  }
-
-  const tolerance = options.tolerance ?? WEBHOOK_TOLERANCE_SECONDS;
-  const now = options.now ?? Math.floor(Date.now() / 1000);
-  if (Math.abs(now - timestamp) > tolerance) {
-    throw new WebhookVerificationError(
-      `The signature's timestamp is ${Math.abs(now - timestamp)} s from now, more than the ${tolerance} s allowed.`,
+  if (publicKeys.length > 0 && !options.endpointId) {
+    throw new NovitoraError(
+      "With `publicKeys`, verifyWebhook() needs `endpointId`: a call for another webhook would pass too.",
     );
   }
+  // What is wrong in the setup is no false call: it has to be seen, not answered with 400.
+  const { tolerance = 300, now = Date.now() / 1000 } = options;
+  if (!Number.isFinite(tolerance) || tolerance < 0 || !Number.isFinite(now)) {
+    throw new NovitoraError("`tolerance` is a number of seconds, 0 or more, and `now` a time in Unix seconds.");
+  }
+  const hmacKeys = secrets.map((secret) => {
+    const key = typeof secret === "string" && secret.startsWith("whsec_") ? decode(secret.slice(6)) : undefined;
+    if (!key?.length) throw new NovitoraError("A webhook secret starts with whsec_ and is copied whole.");
+    return key;
+  });
+  const verifyKeys = publicKeys.map((text) => {
+    const key = typeof text === "string" && text.startsWith("whpk_") ? decode(text.slice(5)) : undefined;
+    if (key?.length !== 32) throw new NovitoraError("A public key starts with whpk_ and is copied whole.");
+    return key;
+  });
 
-  const prefix = encoder.encode(`${timestamp}.`);
-  const signed = new Uint8Array(prefix.length + body.length);
-  signed.set(prefix);
-  signed.set(body, prefix.length);
-  const key = await globalThis.crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const expected = hexOf(await globalThis.crypto.subtle.sign("HMAC", key, signed));
-  // Every signature is compared, not only until the first match, so the time taken says nothing either.
-  let matched = false;
-  for (const signature of signatures) matched = constantTimeEqual(signature, expected) || matched;
-  if (!matched) throw new WebhookVerificationError("No signature matches this body and secret.");
+  const bytes = bytesOf(body);
+  const id = headerIn(headers, "webhook-id");
+  const time = headerIn(headers, "webhook-timestamp");
+  const signatures = headerIn(headers, "webhook-signature").split(" ").filter(Boolean).slice(0, MOST_SIGNATURES);
+  if (!/^\d{1,12}$/.test(time)) throw new WebhookVerificationError("The webhook-timestamp header is no time.");
+  if (Math.abs(now - Number(time)) > tolerance) {
+    throw new WebhookVerificationError("The call is too old, or this server's clock is wrong.");
+  }
 
-  let event: unknown;
+  const { subtle } = crypto;
+  let good = false;
+  if (hmacKeys.length > 0) {
+    const text = signed([id, time], bytes);
+    for (const raw of hmacKeys) {
+      const key = await subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+      for (const signature of signatures) {
+        const value = signature.startsWith("v1,") ? decode(signature.slice(3)) : undefined;
+        if (value && (await subtle.verify("HMAC", key, value, text))) good = true;
+      }
+    }
+  }
+  if (verifyKeys.length > 0) {
+    const digest = await subtle.digest("SHA-256", signed([options.endpointId as string, id, time], bytes));
+    for (const raw of verifyKeys) {
+      const key = await subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]);
+      for (const signature of signatures) {
+        const value = signature.startsWith("v2a,") ? decode(signature.slice(4)) : undefined;
+        if (value && (await subtle.verify({ name: "Ed25519" }, key, value, digest))) good = true;
+      }
+    }
+  }
+  if (!good) throw new WebhookVerificationError("No signature of this call fits.");
+
   try {
-    event = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(body));
+    const event: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (typeof event === "object" && event !== null && !Array.isArray(event)) return event as WebhookEvent;
   } catch {
-    throw new WebhookVerificationError("The signed body is not JSON.");
+    // Said below.
   }
-  if (typeof event !== "object" || event === null || Array.isArray(event)) {
-    throw new WebhookVerificationError("The signed body is not a webhook event.");
-  }
-  return event as WebhookEvent;
-}
-
-/** Webhook endpoints: every job of this API key that ends is POSTed to each active endpoint. */
-export class Webhooks {
-  readonly #client: APIClient;
-  constructor(client: APIClient) {
-    this.#client = client;
-  }
-
-  /**
-   * Adds an endpoint (https, public addresses only; at most 5 a key). The answer's `secret` signs its requests
-   * and is shown only this once: store it where `verifyWebhook()` can read it.
-   */
-  async create(params: WebhookEndpointParams, options?: RequestOptions): Promise<WebhookEndpointWithSecret> {
-    const { data } = await this.#client.request<WebhookEndpointWithSecret>(
-      // Sending it twice would add two endpoints, so only refusals made before anything was stored retry.
-      { method: "POST", path: "/v1/webhooks", body: { json: params }, auth: true, retry: "refusals-only" },
-      options,
-    );
-    return data;
-  }
-
-  /** This key's endpoints, active and disabled. Secrets are never listed. */
-  async list(options?: RequestOptions): Promise<WebhookEndpoint[]> {
-    const { data } = await this.#client.request<{ data: WebhookEndpoint[] }>(
-      { method: "GET", path: "/v1/webhooks", auth: true, retry: "idempotent" },
-      options,
-    );
-    return data.data;
-  }
-
-  /** Deletes an endpoint (`we_...`). It gets no more events, retries still due included. */
-  async delete(id: string, options?: RequestOptions): Promise<void> {
-    await this.#client.request<undefined>(
-      { method: "DELETE", path: `/v1/webhooks/${encodeURIComponent(id)}`, auth: true, retry: "idempotent" },
-      options,
-    );
-  }
-
-  /** The latest delivery attempts, newest first, kept 30 days: what each endpoint answered and what came of it. */
-  async deliveries(params: { limit?: number } = {}, options?: RequestOptions): Promise<WebhookDelivery[]> {
-    const { data } = await this.#client.request<{ data: WebhookDelivery[] }>(
-      {
-        method: "GET",
-        path: "/v1/webhooks/deliveries",
-        query: { limit: params.limit },
-        auth: true,
-        retry: "idempotent",
-      },
-      options,
-    );
-    return data.data;
-  }
-
-  /** Queues one immediate retry of a dead-letter delivery whose job's files are still available. */
-  async resendDelivery(id: string, options?: RequestOptions): Promise<WebhookResendResponse> {
-    const { data } = await this.#client.request<WebhookResendResponse>(
-      {
-        method: "POST",
-        path: `/v1/webhooks/deliveries/${encodeURIComponent(id)}/resend`,
-        auth: true,
-        retry: "refusals-only",
-      },
-      options,
-    );
-    return data;
-  }
-}
+  throw new WebhookVerificationError("The body of the call is no event.");
+};

@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import {
+  AbortError,
+  APIConnectionError,
+  APIError,
+  APITimeoutError,
+  didNothing,
+  isBroken,
+  NovitoraError,
+  retryAfterSeconds,
+} from "./errors.js";
+import { checkNames } from "./options.js";
+import { env, type FetchLike, inWebPage, runtime, surroundings } from "./runtime.js";
+import { VERSION } from "./version.js";
+
+export const DEFAULT_BASE_URL = "https://api.novitora.com";
+const CHANGELOG = "https://novitora.com/docs/api/changelog";
+const DEFAULT_TIMEOUT_MS = 60_000;
+/** A timer cannot count further: with more it would ring at once. */
+const LONGEST_TIMER_MS = 2 ** 31 - 1;
+/** Three tries in all, and only here: nothing below repeats as well. */
+export const TRIES = 3;
+/** A longer pause goes to the caller: a daily limit can ask for hours. */
+const LONGEST_PAUSE_SECONDS = 60;
+/** One request gets the first two. Waiting for a job goes on through a longer break, with all of them. */
+const PAUSES_SECONDS = [1, 4, 8, 15, 30];
+/** Slower than this and an upload counts as stuck. It is what the API allows: we never give up before it does. */
+const SLOWEST_BYTES_PER_MS = 16;
+/** What was said to be outdated. Once in a program's life, however many clients it makes. */
+const warned = new Set<string>();
+
+export interface ClientOptions {
+  /**
+   * Your API key, or a function that gives one when it is needed (for a pass or an app sign-in that is renewed).
+   * `NOVITORA_API_KEY` from the environment when left out. `null` for the calls that need none.
+   */
+  apiKey?: string | null | (() => string | Promise<string>);
+  /** Another address, for a proxy or a test. It may have a path. `NOVITORA_BASE_URL`, then `https://api.novitora.com`. */
+  baseURL?: string;
+  /** Milliseconds one request may take, more than 0: 60 seconds. Uploads get more by their size, waiting calls their own. */
+  timeout?: number;
+  /** `false` never sends a request twice. Three tries in all when left out. */
+  retries?: boolean;
+  /** Another `fetch`, for tests or a connection of your own. */
+  fetch?: FetchLike;
+  /** Headers for every request to the API. */
+  headers?: Record<string, string>;
+  /** Your product's name and version, such as `my-plugin/1.2.0`. It stands before ours in `User-Agent`. */
+  userAgent?: string;
+  /** Allows an API key in a web page. Leave it off: every visitor could copy it. Give the page a pass instead. */
+  dangerouslyAllowBrowser?: boolean;
+}
+
+export interface RequestOptions {
+  /** Stops the request. A job that has started goes on. */
+  signal?: AbortSignal;
+  /** Milliseconds this request may take. */
+  timeout?: number;
+  /** `false` never sends this request twice. */
+  retries?: boolean;
+  /** Names this piece of work, so that a repeat never does it twice. A new one for each call when left out. */
+  idempotencyKey?: string;
+  headers?: Record<string, string>;
+}
+
+const CLIENT_OPTIONS = {
+  apiKey: true,
+  baseURL: true,
+  timeout: true,
+  retries: true,
+  fetch: true,
+  headers: true,
+  userAgent: true,
+  dangerouslyAllowBrowser: true,
+} satisfies Record<keyof ClientOptions, true>;
+const REQUEST_OPTIONS = {
+  signal: true,
+  timeout: true,
+  retries: true,
+  idempotencyKey: true,
+  headers: true,
+} satisfies Record<keyof RequestOptions, true>;
+
+export const checkRequestOptions = (options: RequestOptions): void => checkNames(options, REQUEST_OPTIONS);
+
+export type QueryValue = string | number | boolean | null | undefined;
+
+export interface CallSpec {
+  method: string;
+  /** A path on the API's address, or the whole address of an upload or a result, which never gets the key. */
+  path: string;
+  query?: object;
+  json?: unknown;
+  body?: Blob;
+  headers?: Record<string, string>;
+  /** False for calls that need no key. */
+  auth?: boolean;
+  /** The call takes a repeat key, so it can always be sent again. */
+  takesKey?: boolean;
+  /** `"refused"`: doing it twice would matter, so it is sent again only when the API said it did nothing. */
+  repeat?: "always" | "refused";
+  /** Seconds the API may hold the answer. They come on top of the time limit. */
+  hold?: number;
+}
+
+const WHOLE_ADDRESS = /^https?:\/\//i;
+const ADDRESS = /^https?:\/\/(\[[^\]/]+\]|[^/?#@:\s]+)(:\d+)?(\/[^?#\s]*)?$/i;
+
+/** One part of an address. */
+export const segment = (value: string): string => {
+  if (typeof value !== "string" || !value || value === "." || value === "..") {
+    throw new NovitoraError(`This is not an id or a name: ${JSON.stringify(value)}`);
+  }
+  return encodeURIComponent(value);
+};
+
+export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new AbortError());
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new AbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
+  });
+
+/** Milliseconds until the next try, or undefined when the caller has to decide. `tried` counts from 1. */
+export const pauseBefore = (tried: number, headers?: Headers): number | undefined => {
+  const asked = headers ? retryAfterSeconds(headers) : undefined;
+  if (asked !== undefined) {
+    // A bit more by chance, never less: many callers told the same second must not all come back in it.
+    return asked > LONGEST_PAUSE_SECONDS ? undefined : asked * 1000 + Math.random() * Math.max(250, asked * 100);
+  }
+  const usual = PAUSES_SECONDS[Math.min(tried, PAUSES_SECONDS.length) - 1] as number;
+  return usual * 1000 * (0.75 + Math.random() * 0.5);
+};
+
+/** Refuses what no timer can count, and what would make every request fail. */
+const checkTimeout = (value: number): number => {
+  if (typeof value !== "number" || !(value > 0) || value === Number.POSITIVE_INFINITY)
+    throw new NovitoraError("timeout is a number of milliseconds, more than 0.");
+  return value;
+};
+
+/** Does a piece of work, and puts its repeat key on the error when it fails. */
+export const keyed = async <T>(key: string | undefined, work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (key !== undefined && error instanceof NovitoraError) error.idempotencyKey = key;
+    throw error;
+  }
+};
+
+export class Transport {
+  readonly baseURL: string;
+  // Really private: whoever prints the client must not print the key.
+  readonly #apiKey: ClientOptions["apiKey"];
+  readonly #headers: Record<string, string>;
+  private readonly timeout: number;
+  private readonly retries: boolean;
+  private readonly fetch: FetchLike;
+  private readonly userAgent: string;
+  private readonly guarded: boolean;
+
+  constructor(options: ClientOptions = {}) {
+    checkNames(options, CLIENT_OPTIONS);
+    const given = options.apiKey === undefined ? env("NOVITORA_API_KEY") : options.apiKey;
+    this.#apiKey = typeof given === "string" ? given.trim() : given;
+    const address = options.baseURL ?? env("NOVITORA_BASE_URL");
+    // The docs write addresses with /v1 at the end, and every path here begins with it. Ours with http:// is a slip, and
+    // would send the key in the open.
+    this.baseURL = (address ?? DEFAULT_BASE_URL)
+      .replace(/\/+$/, "")
+      .replace(/\/v1$/, "")
+      .replace(/^http:(?=\/\/([^/]+\.)?novitora\.com([:/]|$))/i, "https:");
+    // Browsers of before 2024 have no `canParse`.
+    if (!ADDRESS.test(this.baseURL) || URL.canParse?.(this.baseURL) === false) {
+      // Without the address: it may have a password in it.
+      throw new NovitoraError(
+        "baseURL has to be a whole address, such as https://gateway.example.com/novitora, " +
+          "without a name or a password in it.",
+      );
+    }
+    this.timeout = checkTimeout(options.timeout ?? DEFAULT_TIMEOUT_MS);
+    this.retries = options.retries ?? true;
+    const chosen = options.fetch ?? runtime.fetch;
+    if (!chosen) throw new NovitoraError("There is no fetch here: pass one as `fetch`.");
+    this.fetch = chosen;
+    this.#headers = options.headers ?? {};
+    this.userAgent = [options.userAgent, `novitora-node/${VERSION} (${surroundings()})`].filter(Boolean).join(" ");
+    this.guarded = inWebPage() && !options.dangerouslyAllowBrowser;
+    if (typeof this.#apiKey === "string") this.checkKey(this.#apiKey);
+  }
+
+  private checkKey(key: string): void {
+    // Without the key: an error is often kept in a log.
+    if (/[^\x21-\x7e]/.test(key)) {
+      throw new NovitoraError("The API key has a space, a line break or another character that no key has.");
+    }
+    if (this.guarded && /^nvt_(?!tmp_)/.test(key)) {
+      throw new NovitoraError(
+        "An API key does not belong in a web page: every visitor could copy it. Make a pass on your server " +
+          "(`passes.create()`) and give the page its token.",
+      );
+    }
+    // The only thing the library reads in a key: this kind works in a customer's own network, nowhere else.
+    if (/^nvt_[a-z0-9]+_self_/.test(key) && this.baseURL === DEFAULT_BASE_URL) {
+      throw new NovitoraError(
+        "This key belongs to an API in your own network: pass its address as `baseURL` or set NOVITORA_BASE_URL.",
+      );
+    }
+  }
+
+  private async key(): Promise<string> {
+    const given = this.#apiKey;
+    const key = typeof given === "function" ? (await given())?.trim() : given;
+    if (!key) {
+      throw new NovitoraError(
+        "There is no API key: pass `apiKey` or set NOVITORA_API_KEY. Make one at https://novitora.com/account/api-keys.",
+      );
+    }
+    if (key !== given) this.checkKey(key);
+    return key;
+  }
+
+  /** False when the caller has switched repeats off. */
+  repeats(options: RequestOptions): boolean {
+    return options.retries ?? this.retries;
+  }
+
+  private address(call: CallSpec): { url: string; own: boolean } {
+    const whole = WHOLE_ADDRESS.test(call.path);
+    const url = new URL(whole ? call.path : `${this.baseURL}/${call.path.replace(/^\/+/, "")}`);
+    for (const [name, value] of Object.entries((call.query ?? {}) as Record<string, QueryValue | QueryValue[]>)) {
+      if (value === undefined || value === null) continue;
+      url.searchParams.set(name, Array.isArray(value) ? value.join(",") : String(value));
+    }
+    return { url: url.href, own: !whole };
+  }
+
+  /**
+   * Sends a request, reads its answer with `read`, and repeats both when that is safe: three tries in all.
+   * `read` that takes its time (a download) calls `opened()` first, which ends the time limit. It hears how many tries
+   * it took to get here.
+   */
+  send<T>(
+    call: CallSpec,
+    options: RequestOptions,
+    read: (response: Response, opened: () => void, tried: number) => Promise<T>,
+  ): Promise<T> {
+    // One key for the call as a whole, so all its tries are the same piece of work.
+    const key = call.takesKey ? repeatKeyOf(options) : undefined;
+    return keyed(key, () => this.tries(call, options, read, key));
+  }
+
+  private async tries<T>(
+    call: CallSpec,
+    options: RequestOptions,
+    read: (response: Response, opened: () => void, tried: number) => Promise<T>,
+    key: string | undefined,
+  ): Promise<T> {
+    checkRequestOptions(options);
+    const { url, own } = this.address(call);
+    const body = call.body ?? (call.json === undefined ? undefined : JSON.stringify(call.json));
+    const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
+    if (call.json !== undefined) headers["content-type"] = "application/json";
+    if (key !== undefined) headers["idempotency-key"] = key;
+    // Browsers ask the API for permission before they send a header of ours, so a page sends none.
+    if (!inWebPage()) headers["user-agent"] = this.userAgent;
+    new Headers(headers); // refuses what no header can hold: a slip, not a broken connection
+    const usual = checkTimeout(options.timeout ?? this.timeout);
+    const limit = Math.min(
+      usual + (call.hold ?? 0) * 1000 + (call.body?.size ?? 0) / SLOWEST_BYTES_PER_MS,
+      LONGEST_TIMER_MS,
+    );
+    const tries = this.repeats(options) ? TRIES : 1;
+    const always = call.takesKey || (call.repeat ?? "always") === "always";
+
+    for (let tried = 1; ; tried++) {
+      if (options.signal?.aborted) throw new AbortError();
+      if (own && call.auth !== false) headers.authorization = `Bearer ${await this.key()}`;
+      const clock = new AbortController();
+      const timer = setTimeout(() => clock.abort(), limit);
+      const opened = () => clearTimeout(timer);
+      const signal = options.signal ? AbortSignal.any([options.signal, clock.signal]) : clock.signal;
+      let pause: number | undefined;
+      try {
+        // A redirect is never followed: it would take the key to wherever it leads.
+        const response = await this.fetch(url, {
+          method: call.method,
+          headers,
+          ...(body === undefined ? {} : { body }),
+          signal,
+          redirect: "manual",
+        });
+        if (own) this.warn(call, response.headers);
+        if (response.ok) return await read(response, opened, tried);
+        const answer = await readAnswer(response).catch(() => undefined);
+        // The first try deleted it, and its answer got lost.
+        if (response.status === 404 && call.method === "DELETE" && tried > 1) return undefined as T;
+        const again = didNothing(response.status) || (isBroken(response.status) && always);
+        if (tried < tries && again) pause = pauseBefore(tried, response.headers);
+        if (pause === undefined) throw APIError.from(response.status, answer, response.headers);
+      } catch (cause) {
+        if (options.signal?.aborted) throw new AbortError();
+        if (cause instanceof NovitoraError) throw cause;
+        const late = clock.signal.aborted;
+        if (!always || tried >= tries) {
+          throw late ? new APITimeoutError() : new APIConnectionError(reasonOf(cause), { cause });
+        }
+        pause = pauseBefore(tried) as number;
+      } finally {
+        clearTimeout(timer);
+      }
+      await sleep(pause, options.signal);
+    }
+  }
+
+  /** A request whose answer is JSON, or nothing. */
+  json<T>(call: CallSpec, options: RequestOptions = {}): Promise<T> {
+    return this.send(call, options, async (response) => {
+      // A part of an upload goes to a storage, whose answer has nothing for us.
+      if (WHOLE_ADDRESS.test(call.path)) await response.text();
+      else return (await readObject(response)) as T;
+      return undefined as T;
+    });
+  }
+
+  /** Says once that something in a kind of call is outdated, or this version of the library as a whole. */
+  private warn(call: CallSpec, headers: Headers): void {
+    if (!headers.get("deprecation")) return;
+    const path = call.path.replace(/\?.*/, "").replace(/\/[a-z]+_[A-Za-z0-9]+(?=\/|$)/g, "/{id}");
+    const kind = `${call.method} ${path}`;
+    const page = headers.get("link")?.match(/<(https:\/\/[^<>\s]+)>;[^,]*\brel="?deprecation\b/i)?.[1] ?? CHANGELOG;
+    // A page of its own is about one thing, whatever call it comes with.
+    const thing = page === CHANGELOG ? kind : page;
+    if (warned.has(thing)) return;
+    warned.add(thing);
+    const end = headers.get("sunset");
+    console.warn(
+      `Novitora: something in ${kind} is outdated${end ? ` and stops working on ${end}` : ""}. See ${page}. ` +
+        `It was sent by ${this.userAgent}.`,
+    );
+  }
+}
+
+/** All of them as one. Names that differ only in upper and lower case are the same header, and the last one counts. */
+const lower = (all: (Record<string, string> | undefined)[]): Record<string, string> =>
+  Object.fromEntries(
+    all.flatMap((one) => Object.entries(one ?? {})).map(([name, value]) => [name.toLowerCase(), value]),
+  );
+
+/** The body of an error: JSON when it can be read as that, text otherwise. */
+const readAnswer = async (response: Response): Promise<unknown> => {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text || undefined;
+  }
+};
+
+/**
+ * The API answers with an object, or with 204 and nothing. Anything else comes from something in between, such as the
+ * sign-in page of a network, and nobody knows whether the request ever got there.
+ */
+export const readObject = async (response: Response): Promise<unknown> => {
+  const text = await response.text();
+  if (response.status === 204) return undefined;
+  let answer: unknown;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    // Said below.
+  }
+  if (typeof answer === "object" && answer !== null && !Array.isArray(answer)) return answer;
+  throw new Error(`this came instead of the API's answer: ${text.slice(0, 200) || "nothing"}`);
+};
+
+const reasonOf = (cause: unknown): string => {
+  const inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
+  return inner instanceof Error && inner.message ? `The connection failed: ${inner.message}` : "The connection failed.";
+};
+
+/**
+ * The caller's repeat key, or a new one for a piece of work that has none. An empty key is a slip (a variable that was
+ * not set), and without a key a repeat would cost twice.
+ */
+export const repeatKeyOf = ({ idempotencyKey: key }: RequestOptions): string => {
+  if (key === undefined) return `sdk-${crypto.randomUUID()}`;
+  if (typeof key !== "string" || !/^[\x20-\x7e]{1,255}$/.test(key) || !key.trim()) {
+    throw new NovitoraError("idempotencyKey has to be 1 to 255 plain characters (ASCII).");
+  }
+  return key;
+};
+
+/** The key of an upload: made from the work's own key, the field, and the file's place in it. */
+export const uploadKey = async (key: string, field: string, place: number): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([key, field, place])));
+  return `sdk-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+};

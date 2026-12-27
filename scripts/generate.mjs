@@ -8,19 +8,24 @@
 //   node scripts/generate.mjs --check    fail if src/generated/ is not what openapi/openapi.json produces
 //   node scripts/generate.mjs --live     fail if openapi/openapi.json differs from the live spec
 //
-// The wire types in src/generated/openapi.ts come from the Novitora API's OpenAPI document with
-// openapi-typescript; nothing in src/generated/ is edited by hand. The hand-written client in src/
-// builds on these types, so a spec change that breaks it fails the type check.
+// From the Novitora API's OpenAPI document and the table of public names (names.json) it writes:
+//   src/generated/openapi.ts       the types of everything the API takes and answers (openapi-typescript)
+//   src/generated/tools.ts         what each tool takes and which facts it gives, by the tool's name
+//   src/generated/resources.ts     one method for each call in names.json
+//   src/generated/spec-version.ts  the version of the document
+// Nothing there is edited by hand. A call that is missing in names.json stops the generator, so a new call never
+// gets a public name by accident.
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
+import ts from "typescript";
 
 const SPEC_URL = process.env.NOVITORA_SPEC_URL ?? "https://api.novitora.com/v1/openapi.json";
 const root = new URL("../", import.meta.url);
 const specPath = fileURLToPath(new URL("openapi/openapi.json", root));
 const noticeManifestPath = fileURLToPath(new URL("notices/ownership-notice.json", root));
-const typesPath = fileURLToPath(new URL("src/generated/openapi.ts", root));
-const versionPath = fileURLToPath(new URL("src/generated/spec-version.ts", root));
+const namesPath = fileURLToPath(new URL("names.json", root));
+const generated = (name) => fileURLToPath(new URL(`src/generated/${name}`, root));
 
 const args = new Set(process.argv.slice(2));
 
@@ -37,24 +42,147 @@ const fetchSpec = async () => {
   return `${JSON.stringify(spec, null, 2)}\n`;
 };
 
+const pascal = (name) => name.replace(/(^|-)([a-z0-9])/g, (_, __, letter) => letter.toUpperCase());
+const refName = (schema) => schema?.$ref?.split("/").pop();
+const comment = (text, indent = "") => {
+  const clean = String(text ?? "")
+    .replace(/\*\//g, "* /")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean ? `${indent}/** ${clean} */\n` : "";
+};
+
+/** Every call of the document as { id, method, path, ...operation }. */
+const callsOf = (spec) =>
+  Object.entries(spec.paths).flatMap(([path, methods]) =>
+    Object.entries(methods)
+      .filter(([, operation]) => operation?.operationId)
+      .map(([method, operation]) => ({ ...operation, id: operation.operationId, method: method.toUpperCase(), path })),
+  );
+const isToolCall = (call) => call.method === "POST" && /^\/v1\/tools\/[a-z0-9-]+$/.test(call.path);
+const bodyOf = (call) => refName(call.requestBody?.content?.["application/json"]?.schema);
+
+const renderTools = (calls) => {
+  const tools = calls.filter(isToolCall).map((call) => ({ call, name: call.path.split("/").pop() }));
+  const inputs = tools.map(({ call, name }) => {
+    const input = bodyOf(call) ?? fail(`${name} has no named input schema`);
+    return `${comment(call.summary, "  ")}  "${name}": Partial<Schemas["${input}"]>;`;
+  });
+  const data = tools
+    .filter(({ call }) => call["x-data-schema"])
+    .map(({ call, name }) => {
+      const schema = call["x-data-schema"];
+      const ref = refName(schema) ?? String(schema).split("/").pop();
+      return `  "${name}": Schemas["${ref}"];`;
+    });
+  return (
+    'import type { components } from "./openapi.js";\n\n' +
+    'type Schemas = components["schemas"];\n\n' +
+    "/**\n * What each tool takes. Every field may be left out here, also one the tool needs: the API looks at that when the\n" +
+    " * call is made, so an option that is no longer needed one day breaks no code. A misspelt field is an error.\n */\n" +
+    `export interface ToolInputs {\n${inputs.join("\n")}\n}\n\n` +
+    `/** The facts a tool puts into \`data\` of its job. A tool that is not here gives none. */\nexport interface ToolData {\n${data.join("\n")}\n}\n`
+  );
+};
+
+const renderResources = (spec, calls, names) => {
+  const others = calls.filter((call) => !isToolCall(call));
+  for (const call of others) {
+    if (!(call.id in names.calls)) fail(`${call.method} ${call.path} (${call.id}) has no entry in names.json`);
+  }
+  for (const id of Object.keys(names.calls)) {
+    if (!others.some((call) => call.id === id)) fail(`names.json names ${id}, which the document does not have`);
+  }
+  const groups = new Map();
+  for (const call of others) {
+    const publicName = names.calls[call.id];
+    if (!publicName) continue;
+    const [group, method] = publicName.split(".");
+    const parameters = (call.parameters ?? []).map((parameter) =>
+      parameter.$ref ? spec.components.parameters[refName(parameter)] : parameter,
+    );
+    const pathParameters = parameters.filter((parameter) => parameter.in === "path");
+    const hasQuery = parameters.some((parameter) => parameter.in === "query");
+    const takesKey = parameters.some((parameter) => parameter.name === "Idempotency-Key");
+    const body = bodyOf(call);
+    const answer = Object.entries(call.responses).find(([status]) => /^2/.test(status))?.[1];
+    const answerSchema = refName(answer?.content?.["application/json"]?.schema);
+    const fields = spec.components.schemas[answerSchema]?.properties;
+    const isList = Boolean(fields?.next_cursor && fields?.data);
+
+    const args = pathParameters.map((parameter) => `${parameter.name}: string`);
+    if (body) args.push(`input: Partial<Schemas["${body}"]>${call.requestBody.required ? "" : " = {}"}`);
+    if (hasQuery) args.push(`query: Query<"${call.id}"> = {}`);
+    args.push("options: RequestOptions = {}");
+    const path = pathParameters.length
+      ? `\`${call.path.replace(/\{(\w+)\}/g, (_, name) => `\${segment(${name})}`)}\``
+      : JSON.stringify(call.path);
+    const request = [`method: "${call.method}"`, `path: ${path}`];
+    if (hasQuery) request.push("query");
+    if (body) request.push("json: input");
+    if (call.security?.length === 0) request.push("auth: false");
+    if (takesKey) request.push("takesKey: true");
+    else if (!["GET", "DELETE"].includes(call.method) && !names.safeToRepeat.includes(call.id))
+      request.push('repeat: "refused"');
+
+    let result = answerSchema ? `Schemas["${answerSchema}"]` : "void";
+    let run = `this.#client.json<${result}>({ ${request.join(", ")} }, options)`;
+    let returns = `Promise<${result}>`;
+    if (isList) {
+      const item = refName(fields.data.items);
+      result = `Schemas["${item}"]`;
+      returns = `Pages<${result}>`;
+      run = `new Pages<${result}>(this.#client, { ${request.join(", ")} }, options)`;
+    }
+    const text = `${comment(call.summary, "  ")}  ${method}(${args.join(", ")}): ${returns} {\n    return ${run};\n  }`;
+    groups.set(group, [...(groups.get(group) ?? []), text]);
+  }
+  const classes = [...groups].map(
+    ([group, methods]) =>
+      `export class ${pascal(group)} {\n  readonly #client: Transport;\n  constructor(client: Transport) {\n    this.#client = client;\n  }\n\n${methods.join("\n\n")}\n}`,
+  );
+  return (
+    'import { Pages } from "../pages.js";\n' +
+    'import { type RequestOptions, segment, type Transport } from "../transport.js";\n' +
+    'import type { components, operations } from "./openapi.js";\n\n' +
+    'type Schemas = components["schemas"];\n' +
+    "// A filter that takes several values also takes one.\n" +
+    "type OneOrMore<T> = { [K in keyof T]: T[K] | (NonNullable<T[K]> extends readonly (infer One)[] ? One : never) };\n" +
+    'type Query<Id extends keyof operations> = OneOrMore<NonNullable<operations[Id]["parameters"]["query"]>>;\n\n' +
+    `${classes.join("\n\n")}\n`
+  );
+};
+
 const render = async (specText) => {
   const spec = JSON.parse(specText);
   const manifest = JSON.parse(await readFile(noticeManifestPath, "utf8"));
-  const spdxHeader = [
-    `// SPDX-License-Identifier: ${manifest.notice.spdxLicense}`,
-    ...manifest.notice.sourceHeaderLines.map((line) => `// ${line}`),
-  ].join("\n");
-  const ast = await openapiTS(spec, { alphabetize: true, exportType: true });
+  const names = JSON.parse(await readFile(namesPath, "utf8"));
+  const calls = callsOf(spec);
   const header =
-    `${spdxHeader}\n` +
-    "// Generated by scripts/generate.mjs from openapi/openapi.json with openapi-typescript.\n" +
+    `// SPDX-License-Identifier: ${manifest.notice.spdxLicense}\n` +
+    manifest.notice.sourceHeaderLines.map((line) => `// ${line}\n`).join("") +
+    "// Generated by scripts/generate.mjs from openapi/openapi.json and names.json.\n" +
     "// Do not edit: run `npm run generate` after the API's OpenAPI document changes.\n\n";
-  const types = `${header}${astToString(ast)}`;
-  const version =
-    `${spdxHeader}\n` +
-    "// Generated by scripts/generate.mjs: the version of the OpenAPI document this library was built from.\n" +
-    `export const API_SPEC_VERSION = ${JSON.stringify(spec.info?.version ?? "unknown")};\n`;
-  return { types, version };
+  // A field that takes a file also takes one from this side: bytes, a Blob, fromPath(...) or another job.
+  const FILE = ts.factory.createTypeReferenceNode("FileInput");
+  const ast = await openapiTS(spec, {
+    alphabetize: true,
+    exportType: true,
+    defaultNonNullable: false,
+    inject: 'import type { FileInput } from "../files.js";\n',
+    transform: (schema) => {
+      if (schema["x-group"] !== "file" || !("maxLength" in schema || schema.type === "array")) return undefined;
+      return schema.type === "array" ? ts.factory.createArrayTypeNode(FILE) : FILE;
+    },
+  });
+  return {
+    "openapi.ts": `${header}${astToString(ast)}`,
+    "tools.ts": `${header}${renderTools(calls)}`,
+    "resources.ts": `${header}${renderResources(spec, calls, names)}`,
+    "spec-version.ts":
+      `${header}/** The version of the OpenAPI document this library was made from. */\n` +
+      `export const API_SPEC_VERSION = ${JSON.stringify(spec.info?.version ?? "unknown")};\n`,
+  };
 };
 
 if (args.has("--live")) {
@@ -72,21 +200,17 @@ if (args.has("--live")) {
 
 if (args.has("--fetch")) await writeFile(specPath, await fetchSpec());
 
-const { types, version } = await render(await readFile(specPath, "utf8"));
+const files = await render(await readFile(specPath, "utf8"));
 
 if (args.has("--check")) {
-  const [currentTypes, currentVersion] = await Promise.all([
-    readFile(typesPath, "utf8"),
-    readFile(versionPath, "utf8"),
-  ]);
-  if (currentTypes !== types || currentVersion !== version) {
-    fail("src/generated/ is out of date with openapi/openapi.json. Run `npm run generate`.");
+  for (const [name, text] of Object.entries(files)) {
+    const current = await readFile(generated(name), "utf8").catch(() => "");
+    if (current !== text)
+      fail(`src/generated/${name} is out of date with openapi/openapi.json. Run \`npm run generate\`.`);
   }
   console.log("generate: src/generated/ is up to date");
   process.exit(0);
 }
 
-await Promise.all([writeFile(typesPath, types), writeFile(versionPath, version)]);
-console.log(
-  `generate: wrote src/generated/ from spec version ${JSON.parse(await readFile(specPath, "utf8")).info?.version}`,
-);
+await Promise.all(Object.entries(files).map(([name, text]) => writeFile(generated(name), text)));
+console.log(`generate: wrote ${Object.keys(files).join(", ")} into src/generated/`);

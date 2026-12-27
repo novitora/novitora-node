@@ -5,9 +5,11 @@
 // Usage: node scripts/build.mjs — builds dist/esm (ES modules) and dist/cjs (CommonJS) with tsc.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 rmSync("dist", { recursive: true, force: true });
-const tsc = (project) => execFileSync("npx", ["tsc", "-p", project], { stdio: "inherit" });
+const compiler = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
+const tsc = (project) => execFileSync(process.execPath, [compiler, "-p", project], { stdio: "inherit" });
 tsc("tsconfig.json");
 tsc("tsconfig.cjs.json");
 // Each half says what kind of module it holds, whatever the package's own "type" is.
