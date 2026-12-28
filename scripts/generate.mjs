@@ -10,7 +10,7 @@
 //
 // From the Novitora API's OpenAPI document and the table of public names (names.json) it writes:
 //   src/generated/openapi.ts       the types of everything the API takes and answers (openapi-typescript)
-//   src/generated/tools.ts         what each tool takes and which facts it gives, by the tool's name
+//   src/generated/tools.ts         what each tool and a batch of it take, and which facts it gives, by the tool's name
 //   src/generated/resources.ts     one method for each call in names.json
 //   src/generated/spec-version.ts  the version of the document
 // Nothing there is edited by hand. A call that is missing in names.json stops the generator, so a new call never
@@ -60,6 +60,8 @@ const callsOf = (spec) =>
       .map(([method, operation]) => ({ ...operation, id: operation.operationId, method: method.toUpperCase(), path })),
   );
 const isToolCall = (call) => call.method === "POST" && /^\/v1\/tools\/[a-z0-9-]+$/.test(call.path);
+/** Starts one tool on many files. */
+const isBatchCall = (call) => call.method === "POST" && /^\/v1\/batches\/[a-z0-9-]+$/.test(call.path);
 const bodyOf = (call) => refName(call.requestBody?.content?.["application/json"]?.schema);
 
 const renderTools = (calls) => {
@@ -67,6 +69,13 @@ const renderTools = (calls) => {
   const inputs = tools.map(({ call, name }) => {
     const input = bodyOf(call) ?? fail(`${name} has no named input schema`);
     return `${comment(call.summary, "  ")}  "${name}": Partial<Schemas["${input}"]>;`;
+  });
+  const batches = calls.filter(isBatchCall).map((call) => {
+    const name = call.path.split("/").pop();
+    if (!tools.some((tool) => tool.name === name))
+      fail(`${call.path} is a batch of a tool that the document does not have`);
+    const input = bodyOf(call) ?? fail(`a batch of ${name} has no named input schema`);
+    return `${comment(call.summary, "  ")}  "${name}": Batch<"${name}", Schemas["${input}"]>;`;
   });
   const data = tools
     .filter(({ call }) => call["x-data-schema"])
@@ -81,12 +90,17 @@ const renderTools = (calls) => {
     "/**\n * What each tool takes. Every field may be left out here, also one the tool needs: the API looks at that when the\n" +
     " * call is made, so an option that is no longer needed one day breaks no code. A misspelt field is an error.\n */\n" +
     `export interface ToolInputs {\n${inputs.join("\n")}\n}\n\n` +
+    'type Batch<Tool extends keyof ToolInputs, Input> = Partial<Omit<Input, "jobs">> & {\n' +
+    "  /** A list, when the options differ or a job takes several files. Each entry is what `run()` takes for one job. */\n" +
+    "  jobs?: ToolInputs[Tool][];\n};\n\n" +
+    "/** What a batch of each tool takes: `files` with the options for all of them, or `jobs`. */\n" +
+    `export interface BatchInputs {\n${batches.join("\n")}\n}\n\n` +
     `/** The facts a tool puts into \`data\` of its job. A tool that is not here gives none. */\nexport interface ToolData {\n${data.join("\n")}\n}\n`
   );
 };
 
 const renderResources = (spec, calls, names) => {
-  const others = calls.filter((call) => !isToolCall(call));
+  const others = calls.filter((call) => !isToolCall(call) && !isBatchCall(call));
   for (const call of others) {
     if (!(call.id in names.calls)) fail(`${call.method} ${call.path} (${call.id}) has no entry in names.json`);
   }

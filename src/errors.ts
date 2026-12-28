@@ -5,6 +5,7 @@ import type { components } from "./generated/openapi.js";
 
 type ErrorDetail = components["schemas"]["ErrorDetail"];
 type JobObject = components["schemas"]["Job"];
+type BatchObject = components["schemas"]["Batch"];
 
 /** Where an error keeps the names of its classes, the same place in every copy of this library. */
 const KINDS = Symbol.for("novitora.kinds");
@@ -19,6 +20,8 @@ export class NovitoraError extends Error {
   override name = "NovitoraError";
   /** The job this error is about, when one had already started. It goes on without you: `wait(job)` picks it up. */
   job?: JobObject;
+  /** The same for a batch: `batches.wait(batch)` picks it up. */
+  batch?: BatchObject;
   /**
    * The repeat key of the call that failed, yours or the one the library made. Nobody can tell whether a lost answer
    * stood for a job: make the same call again with this `idempotencyKey`, and it is done and paid once.

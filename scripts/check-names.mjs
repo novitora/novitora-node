@@ -5,7 +5,7 @@
 
 // Usage: node scripts/check-names.mjs [ref]
 //   Compares the public names of this library with those of the last release: names.json, what the entries export, and
-//   the tools with their fields. A name that is gone breaks somebody's code, so it needs a new first number (a commit
+//   the tools and their batches with their fields. A name that is gone breaks somebody's code, so it needs a new first number (a commit
 //   with a line "BREAKING CHANGE: …"). `ref` is another commit or tag to compare with. Needs `npm run build` first.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -55,10 +55,10 @@ const namesOf = (read) => {
   }
   const spec = JSON.parse(read("openapi/openapi.json"));
   for (const [path, { post }] of Object.entries(spec.paths)) {
-    if (!post || !/^\/v1\/tools\/[a-z0-9-]+$/.test(path)) continue;
+    if (!post || !/^\/v1\/(tools|batches)\/[a-z0-9-]+$/.test(path)) continue;
     const schema = post.requestBody.content["application/json"].schema.$ref.split("/").pop();
     for (const field of Object.keys(spec.components.schemas[schema].properties))
-      names.push(`${path.split("/").pop()} ${field}`);
+      names.push(`${path.replace(/^\/v1\/(tools\/)?/, "")} ${field}`);
   }
   return new Set(names);
 };

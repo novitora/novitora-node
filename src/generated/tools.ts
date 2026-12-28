@@ -87,6 +87,87 @@ export interface ToolInputs {
   "read-bank-statement": Partial<Schemas["ReadBankStatementInput"]>;
 }
 
+type Batch<Tool extends keyof ToolInputs, Input> = Partial<Omit<Input, "jobs">> & {
+  /** A list, when the options differ or a job takes several files. Each entry is what `run()` takes for one job. */
+  jobs?: ToolInputs[Tool][];
+};
+
+/** What a batch of each tool takes: `files` with the options for all of them, or `jobs`. */
+export interface BatchInputs {
+  /** Convert a file: many at once */
+  "convert": Batch<"convert", Schemas["ConvertBatchInput"]>;
+  /** Compress a PDF: many at once */
+  "compress-pdf": Batch<"compress-pdf", Schemas["CompressPdfBatchInput"]>;
+  /** Compress an image: many at once */
+  "compress-image": Batch<"compress-image", Schemas["CompressImageBatchInput"]>;
+  /** Merge files into one PDF: many at once */
+  "merge-pdf": Batch<"merge-pdf", Schemas["MergePdfBatchInput"]>;
+  /** Split a PDF: many at once */
+  "split-pdf": Batch<"split-pdf", Schemas["SplitPdfBatchInput"]>;
+  /** Make a scan searchable: many at once */
+  "ocr-pdf": Batch<"ocr-pdf", Schemas["OcrPdfBatchInput"]>;
+  /** Remove a background: many at once */
+  "remove-background": Batch<"remove-background", Schemas["RemoveBackgroundBatchInput"]>;
+  /** Make an image bigger and sharper: many at once */
+  "upscale-image": Batch<"upscale-image", Schemas["UpscaleImageBatchInput"]>;
+  /** Remove hidden details: many at once */
+  "remove-metadata": Batch<"remove-metadata", Schemas["RemoveMetadataBatchInput"]>;
+  /** Delete pages: many at once */
+  "delete-pdf-pages": Batch<"delete-pdf-pages", Schemas["DeletePdfPagesBatchInput"]>;
+  /** Reorder pages: many at once */
+  "reorder-pdf-pages": Batch<"reorder-pdf-pages", Schemas["ReorderPdfPagesBatchInput"]>;
+  /** Rotate pages: many at once */
+  "rotate-pdf": Batch<"rotate-pdf", Schemas["RotatePdfBatchInput"]>;
+  /** Crop a PDF: many at once */
+  "crop-pdf": Batch<"crop-pdf", Schemas["CropPdfBatchInput"]>;
+  /** Lock a PDF: many at once */
+  "protect-pdf": Batch<"protect-pdf", Schemas["ProtectPdfBatchInput"]>;
+  /** Unlock a PDF: many at once */
+  "unlock-pdf": Batch<"unlock-pdf", Schemas["UnlockPdfBatchInput"]>;
+  /** Clean a PDF: many at once */
+  "clean-pdf": Batch<"clean-pdf", Schemas["CleanPdfBatchInput"]>;
+  /** Make a PDF grey: many at once */
+  "grayscale-pdf": Batch<"grayscale-pdf", Schemas["GrayscalePdfBatchInput"]>;
+  /** Repair a PDF: many at once */
+  "repair-pdf": Batch<"repair-pdf", Schemas["RepairPdfBatchInput"]>;
+  /** One long page: many at once */
+  "pdf-to-one-page": Batch<"pdf-to-one-page", Schemas["PdfToOnePageBatchInput"]>;
+  /** Remove a PDF watermark: many at once */
+  "remove-pdf-watermark": Batch<"remove-pdf-watermark", Schemas["RemovePdfWatermarkBatchInput"]>;
+  /** Get the pictures out of a PDF: many at once */
+  "extract-pdf-images": Batch<"extract-pdf-images", Schemas["ExtractPdfImagesBatchInput"]>;
+  /** Crop an image: many at once */
+  "crop-image": Batch<"crop-image", Schemas["CropImageBatchInput"]>;
+  /** Make a preview picture: many at once */
+  "make-thumbnail": Batch<"make-thumbnail", Schemas["MakeThumbnailBatchInput"]>;
+  /** Add a watermark: many at once */
+  "add-watermark": Batch<"add-watermark", Schemas["AddWatermarkBatchInput"]>;
+  /** Edit details: many at once */
+  "edit-metadata": Batch<"edit-metadata", Schemas["EditMetadataBatchInput"]>;
+  /** Compress a video: many at once */
+  "compress-video": Batch<"compress-video", Schemas["CompressVideoBatchInput"]>;
+  /** Cut, crop, resize, turn, mute or speed up a video: many at once */
+  "edit-video": Batch<"edit-video", Schemas["EditVideoBatchInput"]>;
+  /** Add subtitles: many at once */
+  "add-subtitles": Batch<"add-subtitles", Schemas["AddSubtitlesBatchInput"]>;
+  /** Clean up a recording: many at once */
+  "clean-audio": Batch<"clean-audio", Schemas["CleanAudioBatchInput"]>;
+  /** Read a file's facts: many at once */
+  "file-info": Batch<"file-info", Schemas["FileInfoBatchInput"]>;
+  /** Save a web page: many at once */
+  "capture-webpage": Batch<"capture-webpage", Schemas["CaptureWebpageBatchInput"]>;
+  /** Speech to text: many at once */
+  "transcribe": Batch<"transcribe", Schemas["TranscribeBatchInput"]>;
+  /** Text to speech: many at once */
+  "make-speech": Batch<"make-speech", Schemas["MakeSpeechBatchInput"]>;
+  /** Colour an old photo: many at once */
+  "colorize-image": Batch<"colorize-image", Schemas["ColorizeImageBatchInput"]>;
+  /** Remove an image watermark: many at once */
+  "remove-image-watermark": Batch<"remove-image-watermark", Schemas["RemoveImageWatermarkBatchInput"]>;
+  /** Bank statement to a table: many at once */
+  "read-bank-statement": Batch<"read-bank-statement", Schemas["ReadBankStatementBatchInput"]>;
+}
+
 /** The facts a tool puts into `data` of its job. A tool that is not here gives none. */
 export interface ToolData {
   "ocr-pdf": Schemas["OcrPdfData"];

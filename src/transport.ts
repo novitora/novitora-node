@@ -26,6 +26,8 @@ export const TRIES = 3;
 const LONGEST_PAUSE_SECONDS = 60;
 /** One request gets the first two. Waiting for a job goes on through a longer break, with all of them. */
 const PAUSES_SECONDS = [1, 4, 8, 15, 30];
+/** How long the library goes on where giving up costs more than waiting: for a job that runs, or `patient` below. */
+export const PATIENCE_MS = 5 * 60_000;
 /** Slower than this and an upload counts as stuck. It is what the API allows: we never give up before it does. */
 const SLOWEST_BYTES_PER_MS = 16;
 /** What was said to be outdated. Once in a program's life, however many clients it makes. */
@@ -101,6 +103,8 @@ export interface CallSpec {
   takesKey?: boolean;
   /** `"refused"`: doing it twice would matter, so it is sent again only when the API said it did nothing. */
   repeat?: "always" | "refused";
+  /** One of many that belong together. While the API says when to come back, that is no failure and counts as no try. */
+  patient?: boolean;
   /** Seconds the API may hold the answer. They come on top of the time limit. */
   hold?: number;
 }
@@ -282,6 +286,7 @@ export class Transport {
     );
     const tries = this.repeats(options) ? TRIES : 1;
     const always = call.takesKey || (call.repeat ?? "always") === "always";
+    const began = performance.now();
 
     for (let tried = 1; ; tried++) {
       if (options.signal?.aborted) throw new AbortError();
@@ -305,7 +310,11 @@ export class Transport {
         const answer = await readAnswer(response).catch(() => undefined);
         // The first try deleted it, and its answer got lost.
         if (response.status === 404 && call.method === "DELETE" && tried > 1) return undefined as T;
-        const again = didNothing(response.status) || (isBroken(response.status) && always);
+        const isRefused = didNothing(response.status);
+        const wait = retryAfterSeconds(response.headers);
+        if (isRefused && call.patient && tries > 1 && wait !== undefined)
+          tried = performance.now() - began + wait * 1000 < PATIENCE_MS ? tried - 1 : tries;
+        const again = isRefused || (isBroken(response.status) && always);
         if (tried < tries && again) pause = pauseBefore(tried, response.headers);
         if (pause === undefined) throw APIError.from(response.status, answer, response.headers);
       } catch (cause) {

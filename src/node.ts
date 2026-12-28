@@ -41,7 +41,7 @@ const openPath = async (path: string): Promise<Blob> => {
 export const fromPath = (path: string | URL, options: { name?: string } = {}): LazyFile => {
   checkNames(options, { name: true });
   const place = path instanceof URL ? fileURLToPath(path) : path;
-  return { name: options.name ?? basename(place), blob: () => openPath(place) };
+  return { name: options.name ?? basename(place), blob: () => openPath(place), check: () => openPath(place) };
 };
 
 /**
@@ -63,8 +63,8 @@ export const save = async (result: Download | Promise<Download>, path: string): 
   try {
     if (download.isZip && !/\.zip$/i.test(target)) {
       throw new NovitoraError(
-        "The result is several files, so it comes as a ZIP. End the path with .zip, or take the files of " +
-          "`jobs.outputs(id)` one by one.",
+        "The result is several files, so it comes as a ZIP. End the path with .zip, or take the files one by one: " +
+          "`jobs.outputs(id)` has those of a job, and `jobs.list({ batch_id })` the jobs of a batch.",
       );
     }
     const there = await stat(target).catch(() => undefined);

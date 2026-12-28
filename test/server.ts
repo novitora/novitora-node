@@ -72,3 +72,12 @@ export const job = (status: string, more: Record<string, unknown> = {}) => ({
 });
 export const etagOf = (bytes: Uint8Array): string =>
   `"${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}"`;
+export const batch = (status: string, more: Record<string, unknown> = {}) => ({
+  id: "batch_1",
+  tool: "convert",
+  status,
+  counts: { total: 1, queued: 0, running: 0, succeeded: 1, failed: 0, canceled: 0 },
+  failures: [],
+  download_url: null,
+  ...more,
+});

@@ -97,6 +97,56 @@ for await (const file of novitora.jobs.outputs(job.id)) await save(novitora.down
 A job with several files gives a ZIP, and the loop gives them one by one: `job.outputs` has only the first 100. A
 download that breaks goes on where it stopped. Results are deleted after 24 hours.
 
+## Many files at once
+
+A batch runs one tool on up to 1,000 files. You wait once, and get one ZIP:
+
+```ts
+import { readdir } from "node:fs/promises";
+
+const names = await readdir("scans");
+const files = names.map((name) => fromPath(`scans/${name}`));
+const batch = await novitora.batches.run("compress-pdf", { files });
+
+console.log(`${batch.counts.succeeded} of ${batch.counts.total} files are done`);
+for (const { batch_index, error } of batch.failures ?? []) console.log(names[batch_index], error.message);
+if (batch.counts.succeeded > 0) await save(novitora.download(batch), "scans.zip");
+```
+
+`files` takes everything that `file` takes in `run()`. A file that fails is no error: it costs nothing, and the others go
+on. `failures` has the first 100, and `jobs.list({ batch_id, status: "failed" })` all of them. An error means that the
+batch did not start, or that nobody can tell.
+
+Give `jobs` when the files need options of their own, or when a job takes several files. Each entry is what `run()` takes:
+
+```ts
+await novitora.batches.run("convert", {
+  jobs: [
+    { file: fromPath("invoice.docx"), to: "pdf" },
+    { file: fromPath("photo.jpg"), to: "png", width: 800 },
+  ],
+});
+```
+
+Files on your machine are sent first, four at a time. The API takes 300 a minute, so 1,000 files need more than three
+minutes; the library waits for that by itself. They stay for 24 hours, or until `files.delete()`.
+
+A big batch can take hours. So start it, and wait later or in another program. Each result is there as soon as its own
+job has ended:
+
+```ts
+const { id: batchId } = await novitora.batches.start("compress-pdf", {
+  files: [fromPath("cover.pdf"), fromPath("report.pdf")],
+});
+await novitora.batches.wait(batchId, { onUpdate: ({ counts }) => console.log(counts.succeeded) });
+
+for await (const job of novitora.jobs.list({ batch_id: batchId, status: "succeeded" }))
+  await save(novitora.download(job), `out/${job.batch_index}/`);
+```
+
+That loop is also the way when there is no ZIP: after a cancel, or for more than 5,000 files or 10 GB (500 files or 1 GB
+before you buy credits). `batches.list()`, `batches.get(id)`, `batches.cancel(id)` and `batches.delete(id)` do the rest.
+
 ## Never pay twice
 
 Each call of `run()` has a repeat key of its own, which covers the repeats inside that call. If your whole program may
@@ -106,7 +156,8 @@ run twice, give a key that names the work:
 await novitora.run("convert", { file: fromPath("invoice.docx"), to: "pdf" }, { idempotencyKey: "order-1042" });
 ```
 
-The same key with the same file and fields gives the same job, for at least 24 hours.
+The same key with the same file and fields gives the same job, for at least 24 hours. It works the same way for a batch,
+and then no file is kept or paid a second time.
 
 When the connection stays broken, or something on our side does, nobody can tell whether the job was started. The error
 has the key, so you can make the same call again later:
@@ -124,6 +175,8 @@ try {
   else await novitora.run("convert", input, { idempotencyKey: error.idempotencyKey });
 }
 ```
+
+For `batches.run()` it is `error.batch` and `batches.wait(error.batch)`.
 
 ## Webhooks
 
@@ -150,6 +203,9 @@ with `req.body` and `req.headers`. The same event can come twice, so skip an `id
 `novitora.webhooks.create({ url, events })` makes a webhook that hears about all your jobs. Its `secret` is in that
 answer and is not shown again. To hear about a single job, name an address in its `webhook_url`: those calls are signed
 with another secret, the one in `novitora.jobs.webhookSecret()`.
+
+A batch calls its `webhook_url` once, at its end. For a type that starts with `batch.`, `event.data` is the batch; in
+TypeScript write `verifyWebhook<Batch>(…)`.
 
 Want no secret to keep? Pass `publicKeys: (await novitora.webhooks.publicKeys()).public_keys`, and as `endpointId` the
 webhook's `id`, or for a job's own `webhook_url` the `webhook_endpoint_id` of `novitora.account.get()`.
@@ -208,7 +264,8 @@ new Novitora({
 ```
 
 A request is tried three times at most: after a lost connection, a 5xx or a 429. A pause of more than a minute goes to
-you. Waiting for a job goes on through a break of five minutes, or for as long as `maxWait` says. In Node.js the library
+you. What a batch sends waits as long as the API says that the minute is full, for five minutes at most. Waiting for a
+job or a batch goes on through a break of five minutes, or for as long as `maxWait` says. In Node.js the library
 uses `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and the certificates of the system. A `baseURL` with `http://` sends the key
 and the files unencrypted: that is for a test, or for your own network.
 

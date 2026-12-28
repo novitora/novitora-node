@@ -7,8 +7,11 @@ import { checkNames } from "./options.js";
 
 type Schemas = components["schemas"];
 
-/** What a webhook brings. For every type that starts with `job.`, `data` is the job. Skip a type you do not know. */
-export type WebhookEvent = Schemas["WebhookEvent"] & { data: Schemas["Job"] };
+/**
+ * What a webhook brings. For every type that starts with `job.`, `data` is the job, and for one that starts with
+ * `batch.` it is the batch: `WebhookEvent<Batch>`. Skip a type you do not know.
+ */
+export type WebhookEvent<Data = Schemas["Job"]> = Schemas["WebhookEvent"] & { data: Data };
 
 export interface VerifyWebhookOptions {
   /** The webhook's secret (`whsec_…`), or several while you change it. */
@@ -82,12 +85,14 @@ const signed = (parts: string[], body: Uint8Array): Uint8Array<ArrayBuffer> => {
  * const event = await verifyWebhook(await request.text(), request.headers, { secret });
  * if (event.type === "job.succeeded") console.log(event.data.download_url);
  * ```
+ *
+ * For an address that hears about batches, write `verifyWebhook<Batch>(…)`.
  */
-export const verifyWebhook = async (
+export const verifyWebhook = async <Data = Schemas["Job"]>(
   body: string | Uint8Array | ArrayBuffer,
   headers: WebhookHeaders,
   options: VerifyWebhookOptions,
-): Promise<WebhookEvent> => {
+): Promise<WebhookEvent<Data>> => {
   checkNames(options, OPTIONS);
   const secrets = [options.secret ?? []].flat();
   const publicKeys = [options.publicKeys ?? []].flat();
@@ -150,7 +155,7 @@ export const verifyWebhook = async (
 
   try {
     const event: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (typeof event === "object" && event !== null && !Array.isArray(event)) return event as WebhookEvent;
+    if (typeof event === "object" && event !== null && !Array.isArray(event)) return event as WebhookEvent<Data>;
   } catch {
     // Said below.
   }

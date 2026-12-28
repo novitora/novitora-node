@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import type { Batch } from "./batches.js";
+import type { Job } from "./client.js";
+import { APIConnectionError, APIError, APITimeoutError, NovitoraError, retryAfterSeconds } from "./errors.js";
+import {
+  checkRequestOptions,
+  PATIENCE_MS,
+  pauseBefore,
+  type RequestOptions,
+  readObject,
+  segment,
+  sleep,
+  type Transport,
+} from "./transport.js";
+
+export interface WaitOptions<Thing = Job> extends RequestOptions {
+  /**
+   * Milliseconds to wait, 0 or more. Then you get the job or the batch as it is, perhaps not ended yet, and `wait()`
+   * goes on. No end when left out.
+   */
+  maxWait?: number;
+  /** Called with the job or the batch each time it was read. */
+  onUpdate?: (thing: Thing) => void;
+}
+
+/** Seconds the API holds an answer. Many proxies hang up after 30. */
+export const HOLD_SECONDS = 25;
+/** A waiting read may take this much longer than it was asked to wait. */
+const GRACE_MS = 10_000;
+/** The first three are the ends of a job, the last two those of a batch. */
+const ENDED = new Set(["succeeded", "failed", "canceled", "finished"]);
+
+/** True when the job or the batch has ended. A state that you do not know means: not yet. */
+export const hasEnded = (thing: { status: string }): boolean => ENDED.has(thing.status);
+
+/** What can be waited for. */
+interface Running {
+  id: string;
+  status: string;
+}
+interface Kind<T> {
+  /** Where it is read: `/v1/jobs/{id}`. */
+  kind: "jobs" | "batches";
+  /** Puts it on an error, so that whoever catches that can wait on. */
+  note: (error: NovitoraError, thing: T) => void;
+}
+export const JOB: Kind<Job> = {
+  kind: "jobs",
+  note: (error, job) => {
+    error.job ??= job as NonNullable<NovitoraError["job"]>;
+  },
+};
+export const BATCH: Kind<Batch> = {
+  kind: "batches",
+  note: (error, batch) => {
+    error.batch ??= batch;
+  },
+};
+
+/** Waits until it has ended, or until the caller's time is over, and gives it as it is then. */
+export const waitFor = async <T extends Running>(
+  client: Transport,
+  { kind, note }: Kind<T>,
+  first: T | undefined,
+  options: WaitOptions<T>,
+  until: number,
+  id = first?.id,
+): Promise<T> => {
+  const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
+  checkRequestOptions(plain); // what has ended is not asked for
+  const path = `/v1/${kind}/${segment(id as string)}`;
+  let thing = first;
+  let heard = now();
+  let failed = 0;
+  let holds = true;
+  try {
+    while (!thing || !hasEnded(thing)) {
+      const asked = now();
+      const left = until - asked;
+      if (thing && left <= 0) return thing;
+      // A second less than what is left, so that the answer is here before the time is over.
+      const hold = holds ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1000) - 1)) : 0;
+      const limit = Math.min(hold * 1000 + GRACE_MS, left);
+      let pause = 0;
+      try {
+        thing = await client.send(
+          { method: "GET", path, ...(hold > 0 ? { query: { wait: hold } } : {}) },
+          // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
+          { ...plain, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
+          async (response) => {
+            pause = (retryAfterSeconds(response.headers) ?? 0) * 1000;
+            return (await readObject(response)) as T;
+          },
+        );
+        heard = now();
+        failed = 0;
+      } catch (error) {
+        // The time that ran out is the caller's, so this is no break: also not where a break is an error.
+        if (thing && limit === left && error instanceof APITimeoutError) return thing;
+        const answer = error instanceof APIError ? error : undefined;
+        const isBreak = answer ? answer.retryable : error instanceof APIConnectionError;
+        if (!isBreak || !client.repeats(plain)) throw error;
+        // Something on the way does not let an answer wait. From here on the API says when to come back.
+        if (!answer) holds = false;
+        failed++;
+        // The job goes on meanwhile, and it is paid. So here a pause of more than a minute is waited out as well.
+        pause = pauseBefore(failed, answer?.headers) ?? (answer?.retryAfter as number) * 1000;
+        // Whoever set a time gets the job when it is over, as it was when it was last read.
+        const isOpen = until === Number.POSITIVE_INFINITY;
+        if ((isOpen || !thing) && now() + pause >= (isOpen ? heard + PATIENCE_MS : until)) throw error;
+        await sleep(Math.min(pause, Math.max(0, until - now())), options.signal);
+        continue;
+      }
+      onUpdate?.(thing);
+      if (hasEnded(thing)) break;
+      // Also a server that answers at once and names no pause is not asked more than once a second.
+      const rest = Math.max(pause, 1000 - (now() - asked));
+      await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
+    }
+  } catch (error) {
+    if (error instanceof NovitoraError && thing) note(error, thing);
+    throw error;
+  }
+  return thing;
+};
+
+/** Milliseconds on a clock that nobody can set, so a wait keeps its length when the time of the system changes. */
+export const now = (): number => performance.now();
+export const deadline = (maxWait: number | undefined): number => {
+  if (maxWait === undefined) return Number.POSITIVE_INFINITY;
+  if (typeof maxWait !== "number" || !(maxWait >= 0))
+    throw new NovitoraError("maxWait is a number of milliseconds, 0 or more.");
+  return now() + maxWait;
+};
+export const secondsLeft = (until: number): number => Math.max(0, Math.floor((until - now()) / 1000));

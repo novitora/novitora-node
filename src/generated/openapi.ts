@@ -26,6 +26,810 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List batches
+         * @description Newest first. Who sees which is the same as for jobs: a team key sees those of the whole team, a personal key those of its person, an app those it started for this person, and a key without the right `read` those it started. `failures` is null here. With `finished_after` or `finished_before` they are in the order in which they ended, the most recent first.
+         */
+        get: operations["listBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a batch
+         * @description How far it is, what failed and why, and at the end the download. Its jobs are at `GET /v1/jobs?batch_id=…`, in the order you sent them, each with its own result as soon as it has ended. The record stays as long as those of its jobs: 90 days after its end, or 180 for a team on Business.
+         */
+        get: operations["getBatch"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a batch, its jobs and all their files now
+         * @description Stops it first if it has not ended. Then it deletes what deleting each of its jobs would: results, data, records, the log of our calls about them, and the files that came with them. A file you sent on its own stays. We make no more calls about it. An id we do not have, or that is not yours, answers 404.
+         */
+        delete: operations["deleteBatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a batch
+         * @description Stops every job of it that has not ended: those cost nothing. Jobs that have ended keep their result and their price. So does a job whose result is on its way to `deliver_to`: its work is done, and only the delivery ends. Take these results from the jobs: a canceled batch has no ZIP. The answer is final: `canceled`, or, when the batch had ended a moment before, that batch. To stop one job only, cancel that job.
+         */
+        post: operations["cancelBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get all results from this host
+         * @description What `download_url` opens, with your key and without another address: one ZIP. Never a redirect. `HEAD` sends the headers alone. A broken download goes on with `Range` and `If-Range`. Before the batch has ended it answers 409 `batch_not_finished`; when there is no ZIP, for the reasons that `download_url` lists, 409 `batch_has_no_download`.
+         */
+        get: operations["downloadBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/add-subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add subtitles: many at once
+         * @description Runs `add-subtitles` for up to 1,000 jobs with one call. This tool takes `jobs` only. Each entry becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].style`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchAddSubtitles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/add-watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a watermark: many at once
+         * @description Runs `add-watermark` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `text` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].text`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchAddWatermark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/capture-webpage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a web page: many at once
+         * @description Runs `capture-webpage` for up to 1,000 jobs with one call. This tool takes `jobs` only. Each entry becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].to`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCaptureWebpage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/clean-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clean up a recording: many at once
+         * @description Runs `clean-audio` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, at least one of `remove_noise`, `remove_silence`, `loudness_lufs` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].remove_noise`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCleanAudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/clean-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clean a PDF: many at once
+         * @description Runs `clean-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCleanPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/colorize-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Colour an old photo: many at once
+         * @description Runs `colorize-image` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].file_name`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchColorizeImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/compress-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compress an image: many at once
+         * @description Runs `compress-image` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].quality`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCompressImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/compress-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compress a PDF: many at once
+         * @description Runs `compress-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].level`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCompressPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/compress-video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compress a video: many at once
+         * @description Runs `compress-video` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].quality`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCompressVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a file: many at once
+         * @description Runs `convert` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `to` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].to`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchConvert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/crop-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crop an image: many at once
+         * @description Runs `crop-image` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `crop_width` and `crop_height` are needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].crop_x`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCropImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/crop-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crop a PDF: many at once
+         * @description Runs `crop-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].crop_top_mm`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchCropPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/delete-pdf-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete pages: many at once
+         * @description Runs `delete-pdf-pages` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `pages` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].pages`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchDeletePdfPages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/edit-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit details: many at once
+         * @description Runs `edit-metadata` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, at least one of `title`, `author`, `description`, `copyright`, `taken_at`, `latitude`, `longitude`, `clear` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].title`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchEditMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/edit-video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cut, crop, resize, turn, mute or speed up a video: many at once
+         * @description Runs `edit-video` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, at least one of `start_seconds`, `end_seconds`, `crop_x`, `crop_y`, `crop_width`, `crop_height`, `width`, `height`, `short_side`, `speed`, `mute`, `rotate`, `flip` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].start_seconds`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchEditVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/extract-pdf-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the pictures out of a PDF: many at once
+         * @description Runs `extract-pdf-images` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].to`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchExtractPdfImages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/file-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a file's facts: many at once
+         * @description Runs `file-info` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchFileInfo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/grayscale-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a PDF grey: many at once
+         * @description Runs `grayscale-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchGrayscalePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/make-speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Text to speech: many at once
+         * @description Runs `make-speech` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. An entry of `jobs` can have `text` instead of a file. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].text`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchMakeSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/make-thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a preview picture: many at once
+         * @description Runs `make-thumbnail` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].width`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchMakeThumbnail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/merge-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge files into one PDF: many at once
+         * @description Runs `merge-pdf` for up to 1,000 jobs with one call. This tool takes `jobs` only. Each entry becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchMergePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/ocr-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a scan searchable: many at once
+         * @description Runs `ocr-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].language`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchOcrPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/pdf-to-one-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One long page: many at once
+         * @description Runs `pdf-to-one-page` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchPdfToOnePage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/protect-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock a PDF: many at once
+         * @description Runs `protect-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, at least one of `open_password`, `edit_password` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].open_password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchProtectPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/read-bank-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bank statement to a table: many at once
+         * @description Runs `read-bank-statement` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].to`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchReadBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/remove-background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a background: many at once
+         * @description Runs `remove-background` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].file_name`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRemoveBackground"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/remove-image-watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an image watermark: many at once
+         * @description Runs `remove-image-watermark` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].file_name`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRemoveImageWatermark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/remove-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove hidden details: many at once
+         * @description Runs `remove-metadata` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].file_name`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRemoveMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/remove-pdf-watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a PDF watermark: many at once
+         * @description Runs `remove-pdf-watermark` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRemovePdfWatermark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/reorder-pdf-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder pages: many at once
+         * @description Runs `reorder-pdf-pages` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `order` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].order`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchReorderPdfPages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/repair-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repair a PDF: many at once
+         * @description Runs `repair-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRepairPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/rotate-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate pages: many at once
+         * @description Runs `rotate-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `rotate` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].rotate`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchRotatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/split-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split a PDF: many at once
+         * @description Runs `split-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].ranges`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchSplitPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech to text: many at once
+         * @description Runs `transcribe` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].language`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchTranscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/unlock-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock a PDF: many at once
+         * @description Runs `unlock-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchUnlockPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/batches/upscale-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an image bigger and sharper: many at once
+         * @description Runs `upscale-image` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].scale`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
+         */
+        post: operations["batchUpscaleImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/deliveries": {
         parameters: {
             query?: never;
@@ -271,7 +1075,7 @@ export type paths = {
         };
         /**
          * List jobs
-         * @description Newest first. A team key sees all jobs of the team, whichever key, app or person started them. A personal key sees what this person started, an app what it started for this person, a pass its own, and a key without the right `read` what it and its passes started. With test keys it is the same, among the test jobs. `data` is null here. A new job is here at once. With `finished_after` or `finished_before` they are in the order in which they ended, the most recent first. To see what is new, ask from one minute before the newest you have and skip the ids you know. A page has at most about 1 MB, so it can hold fewer than `limit`, or none at all; only `next_cursor: null` means the end. Jobs that change while you page never make you miss others.
+         * @description Newest first; with `batch_id` in the order of the batch. A team key sees all jobs of the team, whichever key, app or person started them. A personal key sees what this person started, an app what it started for this person, a pass its own, and a key without the right `read` what it and its passes started. With test keys it is the same, among the test jobs. `data` is null here. A new job is here at once. With `finished_after` or `finished_before`, and no `batch_id`, they are in the order in which they ended, the most recent first. To see what is new, ask from one minute before the newest you have and skip the ids you know. A page has at most about 1 MB, so it can hold fewer than `limit`, or none at all; only `next_cursor: null` means the end. Jobs that change while you page never make you miss others.
          */
         get: operations["listJobs"];
         put?: never;
@@ -1406,7 +2210,7 @@ export type components = {
             unpaid_minutes_left: number | null;
             /**
              * Format: int32
-             * @description Minutes we worked today on jobs of yours that ended without a price: canceled, stopped at a limit, failed. Our own faults do not count, nor does a job that ended before it began because an older one needed its credits or its key lost its access. A started job with a fixed price counts as that price, and each such job counts at least 5 seconds. Whole minutes here; inside we count to the second. Always 0 with a test key.
+             * @description Minutes we worked today on jobs of yours that ended without a price: canceled, stopped at a limit, failed. Our own faults do not count, nor does a job that ended before it began because an older one needed its credits or its key lost its access. A started job with a fixed price counts as that price, and each such job counts at least 5 seconds. When a batch is canceled, its jobs that had not begun do not count, and the batch counts once, like a job. Whole minutes here; inside we count to the second. Always 0 with a test key.
              */
             unpaid_minutes_today: number;
         } & {
@@ -1431,7 +2235,7 @@ export type components = {
         AccountLimits: {
             /**
              * Format: int64
-             * @description What may be downloaded by link in a day, by anybody. A quarter of it may be read with your key as well, and what we put into your own storage (`deliver_to`) counts there. Any one file, or ZIP of a job, gets a tenth of the whole team's number by link, so one shared link cannot stop the others. The bytes that go out are counted; each opening of a link counts as at least 64 KB.
+             * @description What may be downloaded by link in a day, by anybody. A quarter of it may be read with your key as well, and what we put into your own storage (`deliver_to`) counts there. Any one file, or ZIP of a job or a batch, gets a tenth of the whole team's number by link, so one shared link cannot stop the others. The bytes that go out are counted; each opening of a link counts as at least 64 KB.
              */
             downloaded_bytes_per_day: number;
             /**
@@ -1449,6 +2253,11 @@ export type components = {
              * @description Passes for web pages that may still start something, at one time. 0 for an app: only an API key makes passes.
              */
             passes: number;
+            /**
+             * Format: int32
+             * @description Jobs of all your batches together that have not ended, at most: 10,000 for a team. They do not count in `queued_jobs`, so a batch never keeps you from starting single jobs.
+             */
+            queued_batch_jobs?: number;
             /**
              * Format: int32
              * @description Of those, heavy work.
@@ -1527,6 +2336,33 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `add-subtitles` takes. This tool takes `jobs` only. */
+        AddSubtitlesBatchInput: {
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/add-subtitles`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries. All jobs of a batch together read at most 10,000 files, and at most 1,000 of these stand in the request itself (`data:…`).
+             */
+            jobs: components["schemas"]["AddSubtitlesInput"][];
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `add-subtitles` takes. */
         AddSubtitlesInput: {
             /**
@@ -1598,6 +2434,67 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `add-watermark` takes. Give either `files` or `jobs`, never both. With `files`, `text` is needed too. */
+        AddWatermarkBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/add-watermark`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["AddWatermarkInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Opacity
+             * @description How visible, 0.1 to 0.9. For every file. More under `opacity` in `AddWatermarkInput`.
+             * @default 0.4
+             */
+            opacity?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `AddWatermarkInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Text
+             * @description The words to write. For every file. More under `text` in `AddWatermarkInput`.
+             */
+            text?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -1707,6 +2604,136 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description Many jobs of one tool, started with one call. As JSON it is always under 95 KB, so a webhook stays under 100 KB. */
+        Batch: {
+            counts: components["schemas"]["BatchCounts"];
+            /**
+             * Format: date-time
+             * @description When we accepted it.
+             * @example 2027-01-22T10:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description What its jobs have cost so far. Each job costs what it would cost alone, and the batch itself nothing.
+             */
+            credits: number;
+            /**
+             * Format: uri
+             * @description All results in one ZIP, from the moment the batch has ended until `expires_at`. A job that made several files has a folder of its own; a name that comes twice gets its `batch_index` in front. Extra files (those with a `label`) are not in it. With your key the same is at `/v1/batches/{id}/content`. Null before the end, when the batch was canceled, when there are no files, when a file of a result has been deleted, when the key makes no links, and when the results are more than one job may make: 5,000 files or 10 GB together (500 files or 1 GB for a team that has never bought credits, 100 files or 100 MB with a test key). In rare cases also when packing them fails on our side: the batch ends all the same. Then take them from the jobs, one by one.
+             */
+            download_url: string | null;
+            /**
+             * Format: date-time
+             * @description When the files and data of its jobs are deleted. Null until it ends.
+             * @example 2027-01-23T10:09:40Z
+             */
+            expires_at: string | null;
+            /** @description The jobs that failed so far, in the order you sent them. The first 100, or fewer when that would make the batch too long; all of them: `GET /v1/jobs?batch_id=…&status=failed`. Null in a list of batches: read the batch for them. */
+            failures: components["schemas"]["BatchFailure"][] | null;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             * @example 2027-01-22T10:09:40Z
+             */
+            finished_at: string | null;
+            /** @description The flow of yours that started it, as you sent it. */
+            flow: string | null;
+            /**
+             * @description Its id.
+             * @example batch_8Wm3Kd6TqYxN
+             */
+            id: string;
+            /** @description Yours, as you sent it. */
+            reference: string | null;
+            /**
+             * Format: date-time
+             * @description When its first job began to run.
+             * @example 2027-01-22T10:00:01Z
+             */
+            started_at: string | null;
+            /**
+             * @description It has ended when this is `finished` or `canceled`; these never change. `finished` says only that every job has ended: how many of them succeeded stands in `counts`. `canceled` says that somebody stopped the batch. Anything else (`queued`, `running`, or a word you do not know) means: not yet. After its last job it stays `running` for a moment longer, while we pack the download.
+             * @example finished
+             */
+            status: string;
+            /** @description Made with a test key. */
+            test: boolean;
+            /**
+             * @description The tool that all its jobs run.
+             * @example convert
+             */
+            tool: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description How far its jobs are. The last five add up to `total`. */
+        BatchCounts: {
+            /**
+             * Format: int32
+             * @description Canceled. Free.
+             */
+            canceled: number;
+            /**
+             * Format: int32
+             * @description Ended without one. Free.
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Not begun yet.
+             */
+            queued: number;
+            /**
+             * Format: int32
+             * @description Running now, or done and on the way to `deliver_to`.
+             */
+            running: number;
+            /**
+             * Format: int32
+             * @description Ended with a result.
+             */
+            succeeded: number;
+            /**
+             * Format: int32
+             * @description Jobs in the batch.
+             */
+            total: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A job of the batch that failed, and why. */
+        BatchFailure: {
+            /**
+             * Format: int32
+             * @description Its place in the list you sent, counted from 0: `files[17]` or `jobs[17]` is 17.
+             */
+            batch_index: number;
+            error: components["schemas"]["ErrorDetail"];
+            /**
+             * @description The job. Read it for more.
+             * @example job_5Tz9Lm2XqRwB
+             */
+            job_id: string;
+            /**
+             * @description The name of its first file. Null when we never learned it, or when the tool takes none.
+             * @example scan-0018.pdf
+             */
+            name: string | null;
+            /** @description The job's `reference`. */
+            reference: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A page of batches. */
+        BatchList: {
+            /** @description The batches. */
+            data: components["schemas"]["Batch"][];
+            /** @description Send it as `cursor` for the next page. Null on the last. */
+            next_cursor: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description A limit on spending. */
         Cap: {
             /**
@@ -1737,6 +2764,33 @@ export type components = {
             spent: number;
         } & {
             [key: string]: unknown;
+        };
+        /** @description What a batch of `capture-webpage` takes. This tool takes `jobs` only. */
+        CaptureWebpageBatchInput: {
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/capture-webpage`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs: components["schemas"]["CaptureWebpageInput"][];
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
         };
         /** @description What `capture-webpage` puts in `data` of its job. */
         CaptureWebpageData: {
@@ -1857,6 +2911,88 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `clean-audio` takes. Give either `files` or `jobs`, never both. With `files`, at least one of `remove_noise`, `remove_silence`, `loudness_lufs` is needed too. */
+        CleanAudioBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/clean-audio`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CleanAudioInput"][];
+            /**
+             * Loudness (LUFS)
+             * Format: int32
+             * @description Even out to this loudness. For every file. More under `loudness_lufs` in `CleanAudioInput`.
+             * @enum {integer}
+             */
+            loudness_lufs?: -14 | -16 | -23;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Remove noise
+             * @description Take out background noise. For every file. More under `remove_noise` in `CleanAudioInput`.
+             * @default false
+             */
+            remove_noise?: boolean;
+            /**
+             * Remove silence
+             * @description Cut out long pauses. For every file. More under `remove_silence` in `CleanAudioInput`.
+             * @default false
+             */
+            remove_silence?: boolean;
+            /**
+             * Silence level (dB)
+             * Format: int32
+             * @description Quieter than this counts as silence. For every file. More under `silence_level_db` in `CleanAudioInput`.
+             * @default -45
+             */
+            silence_level_db?: number;
+            /**
+             * Silence seconds
+             * @description A pause this long is cut. For every file. More under `silence_seconds` in `CleanAudioInput`.
+             * @default 0.5
+             */
+            silence_seconds?: number;
+            /**
+             * New format
+             * @description Format of the result. For every file. More under `to` in `CleanAudioInput`.
+             * @enum {string}
+             */
+            to?: "mp3" | "wav" | "m4a" | "flac";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `clean-audio` takes. */
         CleanAudioInput: {
             /**
@@ -1958,6 +3094,56 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `clean-pdf` takes. Give either `files` or `jobs`, never both. */
+        CleanPdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/clean-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CleanPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `CleanPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `clean-pdf` takes. */
         CleanPdfInput: {
             /**
@@ -2027,6 +3213,50 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `colorize-image` takes. Give either `files` or `jobs`, never both. */
+        ColorizeImageBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/colorize-image`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["ColorizeImageInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `colorize-image` takes. */
         ColorizeImageInput: {
             /**
@@ -2089,6 +3319,88 @@ export type components = {
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
+        };
+        /** @description What a batch of `compress-image` takes. Give either `files` or `jobs`, never both. */
+        CompressImageBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Fit
+             * @description How `width` and `height` work together. For every file. More under `fit` in `CompressImageInput`.
+             * @default contain
+             * @enum {string}
+             */
+            fit?: "contain" | "pad" | "cover" | "fill";
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Height
+             * Format: int32
+             * @description Height of the result in pixels. For every file. More under `height` in `CompressImageInput`.
+             */
+            height?: number;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/compress-image`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CompressImageInput"][];
+            /**
+             * Largest size (bytes)
+             * Format: int64
+             * @description Make the result no bigger than this many bytes: `2000000` for 2 MB. For every file. More under `max_bytes` in `CompressImageInput`.
+             */
+            max_bytes?: number;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Quality
+             * Format: int32
+             * @description 1 to 100. For every file. More under `quality` in `CompressImageInput`.
+             * @default 82
+             */
+            quality?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Strip metadata
+             * @description Remove camera, place and author details too, which makes it a little smaller. For every file. More under `strip_metadata` in `CompressImageInput`.
+             * @default false
+             */
+            strip_metadata?: boolean;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+            /**
+             * Width
+             * Format: int32
+             * @description Width of the result in pixels. For every file. More under `width` in `CompressImageInput`.
+             */
+            width?: number;
         };
         /** @description What `compress-image` takes. */
         CompressImageInput: {
@@ -2191,6 +3503,81 @@ export type components = {
              */
             width?: number;
         };
+        /** @description What a batch of `compress-pdf` takes. Give either `files` or `jobs`, never both. */
+        CompressPdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/compress-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CompressPdfInput"][];
+            /**
+             * Keep password
+             * @description The smaller copy of a locked PDF opens with the same `password`. For every file. More under `keep_password` in `CompressPdfInput`.
+             * @default true
+             */
+            keep_password?: boolean;
+            /**
+             * Level
+             * Format: int32
+             * @description 1 keeps the best look, 4 makes the smallest file: pictures get 300, 175, 150 or 72 dots an inch. For every file. More under `level` in `CompressPdfInput`.
+             */
+            level?: number;
+            /**
+             * Largest size (bytes)
+             * Format: int64
+             * @description Make the result no bigger than this many bytes: `2000000` for 2 MB. For every file. More under `max_bytes` in `CompressPdfInput`.
+             */
+            max_bytes?: number;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `CompressPdfInput`.
+             */
+            password?: string;
+            /**
+             * Profile
+             * @description What the copy is for. For every file. More under `profile` in `CompressPdfInput`.
+             * @default general
+             * @enum {string}
+             */
+            profile?: "general" | "web" | "print" | "archive" | "scanned";
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `compress-pdf` takes. */
         CompressPdfInput: {
             /**
@@ -2285,6 +3672,63 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `compress-video` takes. Give either `files` or `jobs`, never both. */
+        CompressVideoBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/compress-video`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CompressVideoInput"][];
+            /**
+             * Largest size (bytes)
+             * Format: int64
+             * @description Make the result no bigger than this many bytes: `2000000` for 2 MB. For every file. More under `max_bytes` in `CompressVideoInput`.
+             */
+            max_bytes?: number;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Quality
+             * Format: int32
+             * @description 1 to 100. For every file. More under `quality` in `CompressVideoInput`.
+             * @default 60
+             */
+            quality?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `compress-video` takes. */
         CompressVideoInput: {
             /**
@@ -2360,6 +3804,333 @@ export type components = {
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
+        };
+        /** @description What a batch of `convert` takes. Give either `files` or `jobs`, never both. With `files`, `to` is needed too. */
+        ConvertBatchInput: {
+            /**
+             * Audio bitrate (kbit/s)
+             * Format: int32
+             * @description Exact bitrate of the sound (video, audio; not `wav`, `flac` or `aiff`, and not with `audio_codec` = `alac`). For every file. More under `audio_bitrate_kbps` in `ConvertInput`.
+             */
+            audio_bitrate_kbps?: number;
+            /**
+             * Audio channels
+             * Format: int32
+             * @description 1 makes the sound mono, which is all a speech service needs and half the size as `wav`; 2 is stereo (to sound). For every file. More under `audio_channels` in `ConvertInput`.
+             * @enum {integer}
+             */
+            audio_channels?: 1 | 2;
+            /**
+             * Audio codec
+             * @description How the sound is packed: `aac`, `mp3` or `opus` to `mp4`, `aac` or `alac` to `m4a`. For every file. More under `audio_codec` in `ConvertInput`.
+             * @enum {string}
+             */
+            audio_codec?: "aac" | "mp3" | "opus" | "alac";
+            /**
+             * Auto orient
+             * @description Turn a photo the way it was taken. For every file. More under `auto_orient` in `ConvertInput`.
+             * @default true
+             */
+            auto_orient?: boolean;
+            /**
+             * Color
+             * @description Colours of the result, when a page becomes a picture or a picture becomes a drawing. For every file. More under `color` in `ConvertInput`.
+             * @default color
+             * @enum {string}
+             */
+            color?: "color" | "gray" | "black_white";
+            /**
+             * Crop height
+             * Format: int32
+             * @description Height of the part to keep, in pixels (video). For every file. More under `crop_height` in `ConvertInput`.
+             */
+            crop_height?: number;
+            /**
+             * Crop width
+             * Format: int32
+             * @description Width of the part to keep, in pixels (video). For every file. More under `crop_width` in `ConvertInput`.
+             */
+            crop_width?: number;
+            /**
+             * Crop x
+             * Format: int32
+             * @description Left edge of the part to keep, in pixels (video). For every file. More under `crop_x` in `ConvertInput`.
+             * @default 0
+             */
+            crop_x?: number;
+            /**
+             * Crop y
+             * Format: int32
+             * @description Top edge of the part to keep, in pixels (video). For every file. More under `crop_y` in `ConvertInput`.
+             * @default 0
+             */
+            crop_y?: number;
+            /**
+             * DPI
+             * Format: int32
+             * @description Sharpness when a page or a drawing becomes a picture (from `pdf`, `html`, `csv`, `txt`, `svg`, `eps` and Office files). For every file. More under `dpi` in `ConvertInput`.
+             * @default 150
+             */
+            dpi?: number;
+            /**
+             * End seconds
+             * @description End of the part you want (video, audio), after `start_seconds`. For every file. More under `end_seconds` in `ConvertInput`.
+             */
+            end_seconds?: number;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Fit
+             * @description How `width` and `height` work together. For every file. More under `fit` in `ConvertInput`.
+             * @default contain
+             * @enum {string}
+             */
+            fit?: "contain" | "pad" | "cover" | "fill";
+            /**
+             * Fit width
+             * @description Make every sheet as wide as one page, so that no column lands on another page; a wide sheet is turned sideways (Excel and other tables to `pdf`). For every file. More under `fit_width` in `ConvertInput`.
+             * @default false
+             */
+            fit_width?: boolean;
+            /**
+             * Flip
+             * @description Mirror the video (to `mp4`, `webm`). For every file. More under `flip` in `ConvertInput`.
+             * @enum {string}
+             */
+            flip?: "horizontal" | "vertical";
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Frame rate
+             * Format: int32
+             * @description Frames a second (video to `gif`). For every file. More under `frame_rate` in `ConvertInput`.
+             * @default 12
+             */
+            frame_rate?: number;
+            /**
+             * Current format
+             * @description What the file is now. For every file. More under `from_format` in `ConvertInput`.
+             * @example csv
+             */
+            from_format?: string;
+            /**
+             * Unit of the file
+             * @description What one unit in your file means: `stl`, `obj`, `ply`, `off`, `3ds` and `x` do not say it. For every file. More under `from_unit` in `ConvertInput`.
+             * @default mm
+             * @enum {string}
+             */
+            from_unit?: "mm" | "inch" | "m";
+            /**
+             * Height
+             * Format: int32
+             * @description Height of the result in pixels (pictures, video). For every file. More under `height` in `ConvertInput`.
+             */
+            height?: number;
+            /**
+             * Icon size
+             * Format: int32
+             * @description One size for the icon, in pixels (to `ico`). For every file. More under `icon_size` in `ConvertInput`.
+             * @enum {integer}
+             */
+            icon_size?: 16 | 24 | 32 | 48 | 64 | 72 | 96 | 128 | 256;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/convert`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries. All jobs of a batch together read at most 10,000 files, and at most 1,000 of these stand in the request itself (`data:…`).
+             */
+            jobs?: components["schemas"]["ConvertInput"][];
+            /**
+             * Keep all audio
+             * @description Keep every audio track, not only the first (video). For every file. More under `keep_all_audio` in `ConvertInput`.
+             * @default false
+             */
+            keep_all_audio?: boolean;
+            /**
+             * Keep subtitles
+             * @description Keep subtitle tracks (video). For every file. More under `keep_subtitles` in `ConvertInput`.
+             * @default false
+             */
+            keep_subtitles?: boolean;
+            /**
+             * Language
+             * @description Language of the text to read (with `ocr`, and when a picture or a comic becomes text): one, or up to three with commas between and the main one first, from `en`, `de`, `fr`, `es`, `pt`, `it`, `id`, `ja` and `zh` (simplified Chinese). For every file. More under `language` in `ConvertInput`.
+             * @example en
+             * @example de,en
+             */
+            language?: string;
+            /**
+             * Layout
+             * @description PDF to `docx` or `odt`: easy to edit, or looking exactly the same. For every file. More under `layout` in `ConvertInput`.
+             * @default editable
+             * @enum {string}
+             */
+            layout?: "editable" | "exact";
+            /**
+             * Largest size (bytes)
+             * Format: int64
+             * @description Make the video no bigger than this many bytes: `16000000` for 16 MB. For every file. More under `max_bytes` in `ConvertInput`.
+             */
+            max_bytes?: number;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Read scanned text
+             * @description Read the text on scanned pages (PDF to Word, Excel, CSV or text). For every file. More under `ocr` in `ConvertInput`.
+             * @default false
+             */
+            ocr?: boolean;
+            /**
+             * Page numbers
+             * @description Print page numbers when an e-book or a text file becomes a PDF. For every file. More under `page_numbers` in `ConvertInput`.
+             * @default false
+             */
+            page_numbers?: boolean;
+            /**
+             * Page size
+             * @description Page size when an e-book, a comic or a text file becomes a PDF. For every file. More under `page_size` in `ConvertInput`.
+             * @default a4
+             * @enum {string}
+             */
+            page_size?: "a4" | "a5" | "letter";
+            /**
+             * Pages
+             * @description PDF only: the pages to convert, for example `1-3,5` or `4-` (page 4 to the end). For every file. More under `pages` in `ConvertInput`.
+             * @example 1-3,5
+             */
+            pages?: string;
+            /**
+             * Password
+             * Format: password
+             * @description PDF only: opens a locked PDF. For every file. More under `password` in `ConvertInput`.
+             */
+            password?: string;
+            /**
+             * PDF/A level
+             * @description Which PDF/A (to `pdfa`). For every file. More under `pdfa_level` in `ConvertInput`.
+             * @default 2b
+             * @enum {string}
+             */
+            pdfa_level?: "1b" | "2b" | "3b";
+            /**
+             * Pitch semitones
+             * @description Move the pitch up, or down when negative, without changing the length (sound to sound). For every file. More under `pitch_semitones` in `ConvertInput`.
+             * @default 0
+             */
+            pitch_semitones?: number;
+            /**
+             * Quality
+             * Format: int32
+             * @description 1 to 100. For every file. More under `quality` in `ConvertInput`.
+             * @default 85
+             */
+            quality?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Rotate
+             * Format: int32
+             * @description Turn the video, degrees clockwise (to `mp4`, `webm`). For every file. More under `rotate` in `ConvertInput`.
+             * @enum {integer}
+             */
+            rotate?: 90 | 180 | 270;
+            /**
+             * Sample rate hz
+             * Format: int32
+             * @description Sound samples a second (to sound). For every file. More under `sample_rate_hz` in `ConvertInput`.
+             * @enum {integer}
+             */
+            sample_rate_hz?: 8000 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000;
+            /**
+             * Sheet
+             * @description Only this sheet of a workbook, by its name or its number: `Budget` or `2` (to `csv`). For every file. More under `sheet` in `ConvertInput`.
+             * @example Budget
+             */
+            sheet?: string;
+            /**
+             * Short side
+             * Format: int32
+             * @description Size a video by its shorter side, for example 720, whichever way it is held (to `mp4`, `webm`). For every file. More under `short_side` in `ConvertInput`.
+             */
+            short_side?: number;
+            /**
+             * Speed
+             * @description Playback speed (video, audio). For every file. More under `speed` in `ConvertInput`.
+             * @default 1
+             */
+            speed?: number;
+            /**
+             * Start seconds
+             * @description Start of the part you want (video, audio). For every file. More under `start_seconds` in `ConvertInput`.
+             */
+            start_seconds?: number;
+            /**
+             * Strip metadata
+             * @description Remove camera, place and author details from pictures, also from those that go into a PDF. For every file. More under `strip_metadata` in `ConvertInput`.
+             * @default false
+             */
+            strip_metadata?: boolean;
+            /**
+             * New format
+             * @description The format you want, for example `pdf`. For every file. More under `to` in `ConvertInput`.
+             */
+            to?: string;
+            /**
+             * Transparency threshold
+             * @description How close to `transparent_color` still counts. For every file. More under `transparency_threshold` in `ConvertInput`.
+             * @default 10
+             */
+            transparency_threshold?: number;
+            /**
+             * Transparent color
+             * @description Make this colour see-through (`svg` to `png`), for example `#ffffff`. For every file. More under `transparent_color` in `ConvertInput`.
+             * @example #FFFFFF
+             */
+            transparent_color?: string;
+            /**
+             * Video bitrate (kbit/s)
+             * Format: int32
+             * @description Exact bitrate of the picture (video). For every file. More under `video_bitrate_kbps` in `ConvertInput`.
+             */
+            video_bitrate_kbps?: number;
+            /**
+             * Video codec
+             * @description How the picture is packed: `h264`, `hevc` or `av1` to `mp4`, `vp9` or `av1` to `webm`. For every file. More under `video_codec` in `ConvertInput`.
+             * @enum {string}
+             */
+            video_codec?: "h264" | "hevc" | "av1" | "vp9" | "copy";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+            /**
+             * Width
+             * Format: int32
+             * @description Width of the result in pixels (pictures, video). For every file. More under `width` in `ConvertInput`.
+             */
+            width?: number;
         };
         /** @description What `convert` takes. */
         ConvertInput: {
@@ -2718,6 +4489,76 @@ export type components = {
              */
             width?: number;
         };
+        /** @description What a batch of `crop-image` takes. Give either `files` or `jobs`, never both. With `files`, `crop_width` and `crop_height` are needed too. */
+        CropImageBatchInput: {
+            /**
+             * Crop height
+             * Format: int32
+             * @description Height to keep in pixels. For every file. More under `crop_height` in `CropImageInput`.
+             */
+            crop_height?: number;
+            /**
+             * Crop width
+             * Format: int32
+             * @description Width to keep in pixels. For every file. More under `crop_width` in `CropImageInput`.
+             */
+            crop_width?: number;
+            /**
+             * Crop x
+             * Format: int32
+             * @description Left edge in pixels. For every file. More under `crop_x` in `CropImageInput`.
+             * @default 0
+             */
+            crop_x?: number;
+            /**
+             * Crop y
+             * Format: int32
+             * @description Top edge in pixels. For every file. More under `crop_y` in `CropImageInput`.
+             * @default 0
+             */
+            crop_y?: number;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/crop-image`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CropImageInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `crop-image` takes. */
         CropImageInput: {
             /**
@@ -2803,6 +4644,76 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `crop-pdf` takes. Give either `files` or `jobs`, never both. */
+        CropPdfBatchInput: {
+            /**
+             * Crop bottom (mm)
+             * @description Millimetres to cut off the bottom. For every file. More under `crop_bottom_mm` in `CropPdfInput`.
+             */
+            crop_bottom_mm?: number;
+            /**
+             * Crop left (mm)
+             * @description Millimetres to cut off the left side. For every file. More under `crop_left_mm` in `CropPdfInput`.
+             */
+            crop_left_mm?: number;
+            /**
+             * Crop right (mm)
+             * @description Millimetres to cut off the right side. For every file. More under `crop_right_mm` in `CropPdfInput`.
+             */
+            crop_right_mm?: number;
+            /**
+             * Crop top (mm)
+             * @description Millimetres to cut off the top. For every file. More under `crop_top_mm` in `CropPdfInput`.
+             */
+            crop_top_mm?: number;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/crop-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["CropPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `CropPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -2896,6 +4807,62 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `delete-pdf-pages` takes. Give either `files` or `jobs`, never both. With `files`, `pages` is needed too. */
+        DeletePdfPagesBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/delete-pdf-pages`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["DeletePdfPagesInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Pages
+             * @description Pages to remove, for example `2,5-7`. For every file. More under `pages` in `DeletePdfPagesInput`.
+             * @example 1-3,5
+             */
+            pages?: string;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `DeletePdfPagesInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `delete-pdf-pages` takes. */
         DeletePdfPagesInput: {
             /**
@@ -2980,6 +4947,8 @@ export type components = {
             attempt_count: number;
             /** @description The latest 20 tries, newest first. */
             attempts: components["schemas"]["Attempt"][];
+            /** @description The batch it is about. Null when it is not about a batch. */
+            batch_id?: string | null;
             /**
              * Format: date-time
              * @description When the event happened.
@@ -3034,6 +5003,98 @@ export type components = {
             next_cursor: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** @description What a batch of `edit-metadata` takes. Give either `files` or `jobs`, never both. With `files`, at least one of `title`, `author`, `description`, `copyright`, `taken_at`, `latitude`, `longitude`, `clear` is needed too. */
+        EditMetadataBatchInput: {
+            /**
+             * Author
+             * @description Author. For every file. More under `author` in `EditMetadataInput`.
+             */
+            author?: string;
+            /**
+             * Clear
+             * @description Details to remove, comma-separated, from: title, author, description, copyright, taken_at, location (the place). For every file. More under `clear` in `EditMetadataInput`.
+             * @example author,location
+             */
+            clear?: string;
+            /**
+             * Copyright
+             * @description Copyright line. For every file. More under `copyright` in `EditMetadataInput`.
+             */
+            copyright?: string;
+            /**
+             * Description
+             * @description Description. For every file. More under `description` in `EditMetadataInput`.
+             */
+            description?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/edit-metadata`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["EditMetadataInput"][];
+            /**
+             * Latitude
+             * @description Place, north to south. For every file. More under `latitude` in `EditMetadataInput`.
+             */
+            latitude?: number;
+            /**
+             * Longitude
+             * @description Place, east to west. For every file. More under `longitude` in `EditMetadataInput`.
+             */
+            longitude?: number;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `EditMetadataInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Taken at
+             * Format: date-time
+             * @description When it was taken, with time zone. For every file. More under `taken_at` in `EditMetadataInput`.
+             */
+            taken_at?: string;
+            /**
+             * Title
+             * @description Title. For every file. More under `title` in `EditMetadataInput`.
+             */
+            title?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
         };
         /** @description What `edit-metadata` takes. */
         EditMetadataInput: {
@@ -3145,6 +5206,136 @@ export type components = {
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
+        };
+        /** @description What a batch of `edit-video` takes. Give either `files` or `jobs`, never both. With `files`, at least one of `start_seconds`, `end_seconds`, `crop_x`, `crop_y`, `crop_width`, `crop_height`, `width`, `height`, `short_side`, `speed`, `mute`, `rotate`, `flip` is needed too. */
+        EditVideoBatchInput: {
+            /**
+             * Crop height
+             * Format: int32
+             * @description Height of the part to keep, in pixels. For every file. More under `crop_height` in `EditVideoInput`.
+             */
+            crop_height?: number;
+            /**
+             * Crop width
+             * Format: int32
+             * @description Width of the part to keep, in pixels. For every file. More under `crop_width` in `EditVideoInput`.
+             */
+            crop_width?: number;
+            /**
+             * Crop x
+             * Format: int32
+             * @description Left edge of the part to keep, in pixels. For every file. More under `crop_x` in `EditVideoInput`.
+             * @default 0
+             */
+            crop_x?: number;
+            /**
+             * Crop y
+             * Format: int32
+             * @description Top edge of the part to keep, in pixels. For every file. More under `crop_y` in `EditVideoInput`.
+             * @default 0
+             */
+            crop_y?: number;
+            /**
+             * End seconds
+             * @description Where to stop, after `start_seconds`. For every file. More under `end_seconds` in `EditVideoInput`.
+             */
+            end_seconds?: number;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Fit
+             * @description How `width` and `height` work together. For every file. More under `fit` in `EditVideoInput`.
+             * @default contain
+             * @enum {string}
+             */
+            fit?: "contain" | "pad" | "cover" | "fill";
+            /**
+             * Flip
+             * @description Mirror it. For every file. More under `flip` in `EditVideoInput`.
+             * @enum {string}
+             */
+            flip?: "horizontal" | "vertical";
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Height
+             * Format: int32
+             * @description Height of the result in pixels. For every file. More under `height` in `EditVideoInput`.
+             */
+            height?: number;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/edit-video`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["EditVideoInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Mute
+             * @description Remove the sound. For every file. More under `mute` in `EditVideoInput`.
+             * @default false
+             */
+            mute?: boolean;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Rotate
+             * Format: int32
+             * @description Degrees clockwise. For every file. More under `rotate` in `EditVideoInput`.
+             * @enum {integer}
+             */
+            rotate?: 90 | 180 | 270;
+            /**
+             * Short side
+             * Format: int32
+             * @description Size the video by its shorter side, for example 720, whichever way it is held. For every file. More under `short_side` in `EditVideoInput`.
+             */
+            short_side?: number;
+            /**
+             * Speed
+             * @description Playback speed. For every file. More under `speed` in `EditVideoInput`.
+             * @default 1
+             */
+            speed?: number;
+            /**
+             * Start seconds
+             * @description Where to begin. For every file. More under `start_seconds` in `EditVideoInput`.
+             */
+            start_seconds?: number;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+            /**
+             * Width
+             * Format: int32
+             * @description Width of the result in pixels. For every file. More under `width` in `EditVideoInput`.
+             */
+            width?: number;
         };
         /** @description What `edit-video` takes. */
         EditVideoInput: {
@@ -3523,7 +5714,7 @@ export type components = {
              *     - `file_unreachable`: The link did not answer or answered with an error, it says the file is not ready yet (202), it sent us on more than five times, or it leads to an address that is not public. (retryable: yes after a timeout, a connection that broke off, 202, 408, 429 or 5xx; otherwise no)
              *     - `file_access_denied`: The link wants a sign-in (it answered 401 or 403): send the file, or use `POST /v1/files/import` with headers. For `capture-webpage`: the page answered 401 or 403, or the site's `robots.txt` forbids programs to open it. (retryable: no)
              *     - `file_is_web_page`: The link opened a web page (often a sign-in or a share page), not a file. Send a link that downloads the file itself, or upload it. A page you really want: `from_format` = `html` in `convert`, a `name` that ends in `.html` in an import, or `capture-webpage`. (retryable: no)
-             *     - `upload_limit_reached`: As much came in today as one day allows, and we had not fetched this link yet. Start it again after midnight UTC. (retryable: yes)
+             *     - `upload_limit_reached`: As much came in today as one day allows, and we had not fetched this link yet. Start it again after midnight UTC. (Never a job of a batch: it waits.) (retryable: yes)
              *     - `file_not_found`: The file was deleted, or its time ran out, before the job ended. (retryable: no)
              *     - `file_too_large`: Bigger than your account or this tool allows, in bytes or in pixels, or the files of one job have more than 1 GB together. (retryable: no)
              *     - `file_empty`: The file has no content. (retryable: no)
@@ -3545,7 +5736,7 @@ export type components = {
              *     - `insufficient_credits`: The credits ran out, or the payment they came from was paid back. The youngest jobs stop first, so that older ones can end. (retryable: no)
              *     - `spending_cap_reached`: The spending limit of the key, person or app, for the day or for the month, was used up, or somebody lowered it below what its jobs had reserved. The youngest jobs stop first. (retryable: no)
              *     - `pass_used_up`: The pass's credits ran out. Its youngest jobs stop first. (retryable: no)
-             *     - `waited_too_long`: It waited 3 days without starting, or 1 hour while we had its tool switched off. (For a job that takes the results of others, the 3 days begin when the last of them ends.) (retryable: yes)
+             *     - `waited_too_long`: It waited 3 days without starting (5 days in a batch), or 1 hour while we had its tool switched off (a job of a batch goes on waiting). (For a job that takes the results of others, the 3 days begin when the last of them ends.) (retryable: yes)
              *     - `no_longer_offered`: We had to take this tool away while the job waited. The message says why, and what to use instead. (retryable: no)
              *     - `access_ended`: While it was waiting, the key that started it was switched off or changed at once, its app was disconnected, its person left or may no longer make keys, or we stopped the team or the app. Jobs that already run end normally. With access again the same request, with the same `Idempotency-Key`, starts a new job. (retryable: yes)
              *     - `time_limit_reached`: It needed more time (`max_run_seconds` of the tool) or memory than one job may have, or we saw at once that it would. (retryable: no)
@@ -3567,7 +5758,7 @@ export type components = {
              */
             message: string;
             /**
-             * @description The field it is about. For one entry of a list its place can follow, counted from 0: `files[2]`.
+             * @description The field it is about. For one entry of a list its place can follow, counted from 0: `files[2]`, or `jobs[12].quality` in a batch.
              * @example levl
              */
             param: string | null;
@@ -3580,6 +5771,63 @@ export type components = {
             retryable: boolean;
         } & {
             [key: string]: unknown;
+        };
+        /** @description What a batch of `extract-pdf-images` takes. Give either `files` or `jobs`, never both. */
+        ExtractPdfImagesBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/extract-pdf-images`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["ExtractPdfImagesInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `ExtractPdfImagesInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * New format
+             * @description Picture format. For every file. More under `to` in `ExtractPdfImagesInput`.
+             * @default png
+             * @enum {string}
+             */
+            to?: "png" | "jpg" | "gif";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
         };
         /** @description What `extract-pdf-images` takes. */
         ExtractPdfImagesInput: {
@@ -3681,6 +5929,56 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `file-info` takes. Give either `files` or `jobs`, never both. */
+        FileInfoBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/file-info`, so it can have its own `reference`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["FileInfoInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Only for a locked PDF. For every file. More under `password` in `FileInfoInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `file-info` puts in `data` of its job. */
         FileInfoData: {
             /** @description How the sound is packed, for example `aac`. Null when there is none. */
@@ -3781,7 +6079,7 @@ export type components = {
             error: components["schemas"]["ErrorDetail"] | null;
             /**
              * Format: date-time
-             * @description When we delete it. Moves later while a job still needs the file, but no file sent for a job or made by one lives longer than 7 days. Null would mean that it has no end; no file is like that today.
+             * @description When we delete it. Moves later while a job still needs the file, but no file sent for a job or made by one lives longer than 7 days. Null for a result of a batch that has not ended: its time begins when the whole batch has.
              * @example 2026-12-22T10:00:09Z
              */
             expires_at: string | null;
@@ -3928,6 +6226,56 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `grayscale-pdf` takes. Give either `files` or `jobs`, never both. */
+        GrayscalePdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/grayscale-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["GrayscalePdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `GrayscalePdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `grayscale-pdf` takes. */
         GrayscalePdfInput: {
             /**
@@ -4014,6 +6362,16 @@ export type components = {
         /** @description One piece of work. The same object in every answer, list and webhook; only `data` is null in a list. As JSON it is always under 95 KB, so a webhook stays under 100 KB. */
         Job: {
             /**
+             * @description The batch it belongs to. Null for a job that was started alone.
+             * @example batch_8Wm3Kd6TqYxN
+             */
+            batch_id?: string | null;
+            /**
+             * Format: int32
+             * @description Its place in the list that started the batch, counted from 0. Null for a job that was started alone.
+             */
+            batch_index?: number | null;
+            /**
              * Format: date-time
              * @description When we accepted it.
              * @example 2026-12-21T10:00:00Z
@@ -4039,7 +6397,7 @@ export type components = {
             error: components["schemas"]["ErrorDetail"] | null;
             /**
              * Format: date-time
-             * @description When its files and data are deleted. Null until it ends. A result that another job still needs stays longer: its own `expires_at` says how long.
+             * @description When its files and data are deleted. Null until it ends; for a job of a batch, until the whole batch has ended. A result that another job still needs stays longer: its own `expires_at` says how long.
              * @example 2026-12-22T10:00:09Z
              */
             expires_at: string | null;
@@ -4187,6 +6545,76 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `make-speech` takes. Give either `files` or `jobs`, never both. An entry of `jobs` can have `text` instead of a file. */
+        MakeSpeechBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/make-speech`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["MakeSpeechInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `MakeSpeechInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Speed
+             * @description How fast it is read. For every file. More under `speed` in `MakeSpeechInput`.
+             * @default 1
+             */
+            speed?: number;
+            /**
+             * New format
+             * @description Format. For every file. More under `to` in `MakeSpeechInput`.
+             * @default mp3
+             * @enum {string}
+             */
+            to?: "mp3" | "wav";
+            /**
+             * Voice
+             * @description Who reads. For every file. More under `voice` in `MakeSpeechInput`.
+             * @default bella
+             * @enum {string}
+             */
+            voice?: "bella" | "nicole" | "sarah" | "sky" | "adam" | "michael" | "emma" | "isabella" | "george" | "lewis";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `make-speech` puts in `data` of its job. */
         MakeSpeechData: {
             /**
@@ -4292,6 +6720,62 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `make-thumbnail` takes. Give either `files` or `jobs`, never both. */
+        MakeThumbnailBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/make-thumbnail`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["MakeThumbnailInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `MakeThumbnailInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+            /**
+             * Width
+             * Format: int32
+             * @description Width in pixels. For every file. More under `width` in `MakeThumbnailInput`.
+             */
+            width?: number;
+        };
         /** @description What `make-thumbnail` takes. */
         MakeThumbnailInput: {
             /**
@@ -4367,6 +6851,33 @@ export type components = {
              */
             width?: number;
         };
+        /** @description What a batch of `merge-pdf` takes. This tool takes `jobs` only. */
+        MergePdfBatchInput: {
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/merge-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries. All jobs of a batch together read at most 10,000 files, and at most 1,000 of these stand in the request itself (`data:…`).
+             */
+            jobs: components["schemas"]["MergePdfInput"][];
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `merge-pdf` takes. */
         MergePdfInput: {
             /**
@@ -4431,6 +6942,69 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `ocr-pdf` takes. Give either `files` or `jobs`, never both. */
+        OcrPdfBatchInput: {
+            /**
+             * Deskew
+             * @description Straighten crooked pages, which also makes the reading much better. For every file. More under `deskew` in `OcrPdfInput`.
+             * @default true
+             */
+            deskew?: boolean;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/ocr-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["OcrPdfInput"][];
+            /**
+             * Language
+             * @description Language of the text in the file: one, or up to three with commas between and the main one first, from `en`, `de`, `fr`, `es`, `pt`, `it`, `id`, `ja` and `zh` (simplified Chinese). For every file. More under `language` in `OcrPdfInput`.
+             * @example en
+             * @example de,en
+             */
+            language?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `OcrPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -4601,6 +7175,56 @@ export type components = {
             /** @description Which tools. `capture-webpage` takes nothing but a link, and a pass sends none, so it cannot be among them: 422 `invalid_option`. */
             tools: string[];
         };
+        /** @description What a batch of `pdf-to-one-page` takes. Give either `files` or `jobs`, never both. */
+        PdfToOnePageBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/pdf-to-one-page`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["PdfToOnePageInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `PdfToOnePageInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `pdf-to-one-page` takes. */
         PdfToOnePageInput: {
             /**
@@ -4696,6 +7320,74 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `protect-pdf` takes. Give either `files` or `jobs`, never both. With `files`, at least one of `open_password`, `edit_password` is needed too. */
+        ProtectPdfBatchInput: {
+            /**
+             * Allow
+             * @description What people may do without the edit password: `nothing`, or some of print, copy, edit, comment, fill_forms, assemble with commas between. For every file. More under `allow` in `ProtectPdfInput`.
+             * @example print,copy
+             */
+            allow?: string;
+            /**
+             * Edit password
+             * Format: password
+             * @description The password that lifts the limits set in `allow`. For every file. More under `edit_password` in `ProtectPdfInput`.
+             */
+            edit_password?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/protect-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["ProtectPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Open password
+             * Format: password
+             * @description The new password people need to open the file. For every file. More under `open_password` in `ProtectPdfInput`.
+             */
+            open_password?: string;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a PDF that is locked already. For every file. More under `password` in `ProtectPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `protect-pdf` takes. */
         ProtectPdfInput: {
             /**
@@ -4779,6 +7471,63 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `read-bank-statement` takes. Give either `files` or `jobs`, never both. */
+        ReadBankStatementBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/read-bank-statement`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["ReadBankStatementInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `ReadBankStatementInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * New format
+             * @description Format. For every file. More under `to` in `ReadBankStatementInput`.
+             * @default xlsx
+             * @enum {string}
+             */
+            to?: "xlsx" | "csv";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -4893,6 +7642,50 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `remove-background` takes. Give either `files` or `jobs`, never both. */
+        RemoveBackgroundBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/remove-background`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RemoveBackgroundInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `remove-background` takes. */
         RemoveBackgroundInput: {
             /**
@@ -4956,6 +7749,50 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `remove-image-watermark` takes. Give either `files` or `jobs`, never both. */
+        RemoveImageWatermarkBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/remove-image-watermark`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RemoveImageWatermarkInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `remove-image-watermark` takes. */
         RemoveImageWatermarkInput: {
             /**
@@ -5015,6 +7852,50 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `remove-metadata` takes. Give either `files` or `jobs`, never both. */
+        RemoveMetadataBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/remove-metadata`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RemoveMetadataInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -5139,6 +8020,56 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `remove-pdf-watermark` takes. Give either `files` or `jobs`, never both. */
+        RemovePdfWatermarkBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/remove-pdf-watermark`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RemovePdfWatermarkInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `RemovePdfWatermarkInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `remove-pdf-watermark` puts in `data` of its job. */
         RemovePdfWatermarkData: {
             /**
@@ -5223,6 +8154,62 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `reorder-pdf-pages` takes. Give either `files` or `jobs`, never both. With `files`, `order` is needed too. */
+        ReorderPdfPagesBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/reorder-pdf-pages`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["ReorderPdfPagesInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Order
+             * @description The new order, for example `3,1,2`, `300,1-299` or `10-1` (backwards). For every file. More under `order` in `ReorderPdfPagesInput`.
+             * @example 3,1,2
+             */
+            order?: string;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `ReorderPdfPagesInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `reorder-pdf-pages` takes. */
         ReorderPdfPagesInput: {
             /**
@@ -5298,6 +8285,56 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What a batch of `repair-pdf` takes. Give either `files` or `jobs`, never both. */
+        RepairPdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/repair-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RepairPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `RepairPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `repair-pdf` takes. */
         RepairPdfInput: {
             /**
@@ -5363,6 +8400,69 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `rotate-pdf` takes. Give either `files` or `jobs`, never both. With `files`, `rotate` is needed too. */
+        RotatePdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/rotate-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["RotatePdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Pages
+             * @description Pages to turn, for example `1-3,5` or `8-` (page 8 to the end). For every file. More under `pages` in `RotatePdfInput`.
+             * @example 1-3,5
+             */
+            pages?: string;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `RotatePdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Rotate
+             * Format: int32
+             * @description Degrees clockwise, added to the way each page stands now. For every file. More under `rotate` in `RotatePdfInput`.
+             * @enum {integer}
+             */
+            rotate?: 90 | 180 | 270;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -5457,6 +8557,68 @@ export type components = {
              * @default 86400
              */
             keep_old_seconds?: number;
+        };
+        /** @description What a batch of `split-pdf` takes. Give either `files` or `jobs`, never both. */
+        SplitPdfBatchInput: {
+            /**
+             * Every
+             * Format: int32
+             * @description A new PDF every this many pages. For every file. More under `every` in `SplitPdfInput`.
+             */
+            every?: number;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/split-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["SplitPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. For every file. More under `password` in `SplitPdfInput`.
+             */
+            password?: string;
+            /**
+             * Ranges
+             * @description One new PDF for each part: `1-3,4-7,8-` makes three, and `8-` is page 8 to the end. For every file. More under `ranges` in `SplitPdfInput`.
+             * @example 1-3,4-7
+             */
+            ranges?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
         };
         /** @description What `split-pdf` takes. */
         SplitPdfInput: {
@@ -5707,6 +8869,56 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `transcribe` takes. Give either `files` or `jobs`, never both. */
+        TranscribeBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/transcribe`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["TranscribeInput"][];
+            /**
+             * Language
+             * @description The language that is spoken, by its code: `en`, `de`, `pt` and 97 more. For every file. More under `language` in `TranscribeInput`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `transcribe` puts in `data` of its job. */
         TranscribeData: {
             /**
@@ -5802,6 +9014,56 @@ export type components = {
              * Webhook address
              * Format: uri
              * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What a batch of `unlock-pdf` takes. Give either `files` or `jobs`, never both. */
+        UnlockPdfBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/unlock-pdf`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["UnlockPdfInput"][];
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description The password that opens it. For every file. More under `password` in `UnlockPdfInput`.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
              * @example https://example.com/hooks/novitora
              */
             webhook_url?: string;
@@ -5924,6 +9186,71 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What a batch of `upscale-image` takes. Give either `files` or `jobs`, never both. */
+        UpscaleImageBatchInput: {
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the files and data this many seconds after the whole batch has ended, so its download is complete until then. When left out: 24 hours.
+             */
+            expires_in?: number;
+            /**
+             * Files
+             * @description The files, up to 1,000. Each becomes a job of its own with the options beside it. (To put several files into one result, use `jobs`.) Each is a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). The same file may stand here twice.
+             */
+            files?: FileInput[];
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the batch, in webhooks and in every job that names no other, so a flow that begins when a batch ends can skip the ones it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Jobs
+             * @description A list, when the options differ or a job takes more than one file: up to 1,000. Each entry is exactly what you would send to `POST /v1/tools/upscale-image`, so it can have its own `reference`, `file_name`, `deliver_to`, `max_credits` or `webhook_url`. Beside `jobs` stand only `webhook_url`, `reference` and `flow`; everything else belongs in the entries.
+             */
+            jobs?: components["schemas"]["UpscaleImageInput"][];
+            /**
+             * Kind
+             * @description What the picture is. For every file. More under `kind` in `UpscaleImageInput`.
+             * @default photo
+             * @enum {string}
+             */
+            kind?: "photo" | "art";
+            /**
+             * Most credits
+             * Format: int64
+             * @description For each job, never for the whole batch: a job stops, free of charge, before it costs more than this. When the starting price of one of them is higher, nothing starts. The batch can cost at most this times the number of its files.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number for the batch, but not a person's name. Comes back in the batch and in webhooks, and you can search by it. Every job that has no `reference` of its own gets it too.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Restore faces
+             * @description Repair faces. For every file. More under `restore_faces` in `UpscaleImageInput`.
+             * @default false
+             */
+            restore_faces?: boolean;
+            /**
+             * Scale
+             * Format: int32
+             * @description How many times bigger. For every file. More under `scale` in `UpscaleImageInput`.
+             * @default 2
+             * @enum {integer}
+             */
+            scale?: 2 | 4;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address once, when the whole batch has ended, whatever way it ended, with a `WebhookEvent` whose `data` is the `Batch`. Any public HTTPS address, signed with the secret from `GET /v1/webhook-secret`, with the same rules as for a single job. Its jobs are not told one by one, except where an entry of `jobs` names an address of its own.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `upscale-image` takes. */
         UpscaleImageInput: {
             /**
@@ -6021,7 +9348,7 @@ export type components = {
             disabled_reason: string | null;
             /** @description False when it is switched off: `disabled_reason` says why. While we have stopped its app, nothing of it is called, whatever stands here. */
             enabled: boolean;
-            /** @description What we tell you about: `job.succeeded`, `job.failed`, `job.canceled`. More can come; you only get one that you asked for. */
+            /** @description What we tell you about: `job.succeeded`, `job.failed`, `job.canceled`. More can come; you only get one that you asked for. About a batch: `batch.finished` and `batch.canceled`. The jobs of a batch are not told one by one, so whoever starts batches asks for these two. */
             events: string[];
             /** @description Names of the extra headers we send. Values are never shown. */
             header_names: string[];
@@ -6046,7 +9373,7 @@ export type components = {
              * @example whsec_…
              */
             secret: string | null;
-            /** @description Only jobs of these tools. `[]` means all. Should events come one day that are about no job, this does not hold them back. */
+            /** @description Only jobs of these tools. `[]` means all. Should events come one day that are about no job, this does not hold them back. It holds for batches too: a batch has one tool. */
             tools: string[];
             /**
              * Format: uri
@@ -6135,7 +9462,7 @@ export type components = {
         };
         /** @description What we send to a webhook. */
         WebhookEvent: {
-            /** @description What it is about. For every type that starts with `job.`, and for `webhook.test`, this is a `Job`. */
+            /** @description What it is about. For every type that starts with `job.`, and for `webhook.test`, this is a `Job`. For every type that starts with `batch.` it is a `Batch`. */
             data: {
                 [key: string]: unknown;
             };
@@ -6151,7 +9478,7 @@ export type components = {
              */
             timestamp: string;
             /**
-             * @description `job.succeeded`, `job.failed`, `job.canceled`, or `webhook.test` for a sample you asked for. Read this first, and skip a type you do not know.
+             * @description `job.succeeded`, `job.failed`, `job.canceled`, `batch.finished`, `batch.canceled`, or `webhook.test` for a sample you asked for. Read this first, and skip a type you do not know.
              * @example job.succeeded
              */
             type: string;
@@ -6166,13 +9493,13 @@ export type components = {
              * @default true
              */
             enabled?: boolean;
-            /** @description Only these: `job.succeeded`, `job.failed`, `job.canceled`. All three when left out, and no others when there are more kinds one day. One we do not know is refused, and so is an empty list: to stop the calls, use `enabled`. */
+            /** @description Only these: `job.succeeded`, `job.failed`, `job.canceled`. All three when left out, and no others when there are more kinds one day. One we do not know is refused, and so is an empty list: to stop the calls, use `enabled`. About a batch: `batch.finished` and `batch.canceled`. The jobs of a batch are not told one by one, so whoever starts batches asks for these two. They come only when you name them. */
             events?: string[];
             /** @description More headers to send, for example the two of Cloudflare Access. Stored encrypted; an answer shows only their names. A header that `auth` sends cannot stand here too. Refused, because we set them ourselves: `Host`, `Connection`, `Content-…`, `Transfer-Encoding`, `TE`, `Upgrade`, `Expect`, `Proxy-…`, `User-Agent` and `webhook-…`; because servers trust them from their own proxy: `Forwarded`, `Via`, `X-Forwarded-…`, `X-Original-…`, `X-Rewrite-URL` and every name that ends in `-IP` or `ClientIP`; and because they change the method: `X-HTTP-Method`, `X-Method-Override` and `X-HTTP-Method-Override`. A value is plain ASCII text in one line. */
             headers?: {
                 [key: string]: string;
             };
-            /** @description Only jobs of these tools. All when left out or `[]`. */
+            /** @description Only jobs of these tools. All when left out or `[]`. It holds for batches too: a batch has one tool. */
             tools?: string[];
             /**
              * Format: uri
@@ -6218,13 +9545,13 @@ export type components = {
             auth?: components["schemas"]["WebhookAuthInput"];
             /** @description Switch it on or off. */
             enabled?: boolean;
-            /** @description Only these: `job.succeeded`, `job.failed`, `job.canceled`. An empty list is refused: to stop the calls, use `enabled`. */
+            /** @description Only these: `job.succeeded`, `job.failed`, `job.canceled`. An empty list is refused: to stop the calls, use `enabled`. About a batch: `batch.finished` and `batch.canceled`. The jobs of a batch are not told one by one, so whoever starts batches asks for these two. */
             events?: string[];
             /** @description More headers to send, for example the two of Cloudflare Access. Stored encrypted; an answer shows only their names. A header that `auth` sends cannot stand here too. Refused, because we set them ourselves: `Host`, `Connection`, `Content-…`, `Transfer-Encoding`, `TE`, `Upgrade`, `Expect`, `Proxy-…`, `User-Agent` and `webhook-…`; because servers trust them from their own proxy: `Forwarded`, `Via`, `X-Forwarded-…`, `X-Original-…`, `X-Rewrite-URL` and every name that ends in `-IP` or `ClientIP`; and because they change the method: `X-HTTP-Method`, `X-Method-Override` and `X-HTTP-Method-Override`. A value is plain ASCII text in one line. They replace the old ones. `{}`: none. */
             headers?: {
                 [key: string]: string;
             };
-            /** @description Only jobs of these tools. `[]`: all. */
+            /** @description Only jobs of these tools. `[]`: all. It holds for batches too: a batch has one tool. */
             tools?: string[];
             /**
              * Format: uri
@@ -6312,7 +9639,7 @@ export type components = {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description `webhook_disabled`: The webhook is switched off: switch it on, then send again. One that belonged to a person who has left the team or may no longer make keys, or to an app that was disconnected, stays off: make a new one. While we have stopped an app, nothing of it is called. For the address that one job named: the key that started the job was switched off or changed at once since then, its person has left or may no longer make keys, or its app was disconnected, so we no longer call it. `file_not_uploaded`: Bytes are missing. The message names the parts, or the size that does not match, or says that we are still fetching the file. `file_in_use`: This file has all its bytes, and they never change: not after an upload, and never for a result. For other bytes, send a new file. `already_deleted`: What this `Idempotency-Key` made has been deleted. For 24 hours after that every request with this key answers this, so a late repeat never does, stores or charges the same work again. For new work use a new key. `job_not_finished`: The job has not ended, so there is no result yet. Wait with `GET /v1/jobs/{id}?wait=25`. `job_has_no_files`: The job has ended without files: it failed, was canceled, or its tool gives only facts. */
+        /** @description `webhook_disabled`: The webhook is switched off: switch it on, then send again. One that belonged to a person who has left the team or may no longer make keys, or to an app that was disconnected, stays off: make a new one. While we have stopped an app, nothing of it is called. For the address that one job named: the key that started the job was switched off or changed at once since then, its person has left or may no longer make keys, or its app was disconnected, so we no longer call it. `file_not_uploaded`: Bytes are missing. The message names the parts, or the size that does not match, or says that we are still fetching the file. `file_in_use`: This file has all its bytes, and they never change: not after an upload, and never for a result. For other bytes, send a new file. `already_deleted`: What this `Idempotency-Key` made has been deleted. For 24 hours after that every request with this key answers this, so a late repeat never does, stores or charges the same work again. For new work use a new key. `job_not_finished`: The job has not ended, so there is no result yet. Wait with `GET /v1/jobs/{id}?wait=25`. `job_has_no_files`: The job has ended without files: it failed, was canceled, or its tool gives only facts. `batch_not_finished`: The batch has not ended, so its download is not packed yet. Wait with `GET /v1/batches/{id}?wait=25`, or take the results of single jobs, which are there at once. `batch_has_no_download`: The batch has ended and has no ZIP: it was canceled, nothing succeeded, its tool gives only facts, a file was deleted, the results are too much for one, or packing it failed on our side. The message says which. The results are at the jobs all the same. */
         E409: {
             headers: {
                 /** @description Quote this when you write to us. */
@@ -6369,7 +9696,7 @@ export type components = {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description `missing_option`: Something required is not there, or the tool was given nothing to do. `unknown_option`: There is no such option, field or filter here. The message names the nearest one. `invalid_option`: The value is not allowed. `option_not_supported`: The option exists, but not for this kind of file. Never for an option that is `false` or has its default value. `unsupported_conversion`: We cannot turn this format into that one. `file_not_found`: The body names a file or job we do not have. `idempotency_key_reused`: This key was already used for a different request. The message names what it made. `input_job_failed`: The job you want the file from has failed, was canceled or was deleted. `test_file_required`: Test keys take our sample files, and what their own jobs made. For your own files use a live key: a new account has 250 free credits. `limit_reached`: As many webhooks, passes, fonts, stored files, stored bytes, files in one job or pass, or addresses told about one job (10), as allowed, or your plan has none of these. The message says which, and how to make room. `unsupported_file`: This tool does not take this kind of file. (Any other reason a job can fail may also come here, when we see it before we accept the job.) */
+        /** @description `missing_option`: Something required is not there, or the tool was given nothing to do. `unknown_option`: There is no such option, field or filter here. The message names the nearest one. `invalid_option`: The value is not allowed. `option_not_supported`: The option exists, but not for this kind of file. Never for an option that is `false` or has its default value. `unsupported_conversion`: We cannot turn this format into that one. `file_not_found`: The body names a file or job we do not have. `idempotency_key_reused`: This key was already used for a different request. The message names what it made. `input_job_failed`: The job you want the file from has failed, was canceled or was deleted. `test_file_required`: Test keys take our sample files, and what their own jobs made. For your own files use a live key: a new account has 250 free credits. `limit_reached`: As many webhooks, passes, fonts, stored files, stored bytes, files in one job, batch or pass, or addresses told about one job (10), as allowed, or your plan has none of these. The message says which, and how to make room. `unsupported_file`: This tool does not take this kind of file. (Any other reason a job can fail may also come here, when we see it before we accept the job.) */
         E422: {
             headers: {
                 /** @description Quote this when you write to us. */
@@ -6380,7 +9707,7 @@ export type components = {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description `rate_limited`: Too many requests this minute, or so many in the same moment that this one waited 20 seconds for its turn. Wait `Retry-After` seconds. `queue_full`: As many jobs are waiting as the account allows. `unpaid_limit_reached`: Too much free work today: failed and canceled jobs (`unpaid_minutes_left` in the account is then 0), more than 500 jobs (20 AI pictures) with test keys, or, for a team that has never bought credits, more upscaled pictures than all such teams together may make in a day. `Retry-After` counts to midnight UTC here, so look at the `code` before you wait. `download_limit_reached`: The account's files, or this one file, were downloaded as much as one day allows: 200 GB by link, 20 GB of them for one file, and 50 GB with your key, what we put into your own storage included; a tenth of each for a team that has never bought credits, and 20 GB to one internet address for all such teams together. The message says which amount is used up. When it is the one for your key, a start with `deliver_to` is refused too, while a job we accepted before is still delivered. `downloaded_bytes_per_day` in the account has your number. `Retry-After` counts to midnight UTC here too. `upload_limit_reached`: As much came in as one day allows: 200 GB, files you sent and links we fetched together, or 20 GB for a team that has never bought credits, and from one internet address for all such teams together. The message says which amount is used up. `uploaded_bytes_per_day` in the account has your number. A job whose files are here already still starts and runs; one whose link we have not fetched yet fails free, with this same code. `Retry-After` counts to midnight UTC here too. */
+        /** @description `rate_limited`: Too many requests this minute, or so many in the same moment that this one waited 20 seconds for its turn. Wait `Retry-After` seconds. `queue_full`: As many jobs are waiting as the account allows, alone or in batches. `unpaid_limit_reached`: Too much free work today: failed and canceled jobs (`unpaid_minutes_left` in the account is then 0), more than 500 jobs (20 AI pictures) with test keys, or, for a team that has never bought credits, more upscaled pictures than all such teams together may make in a day. `Retry-After` counts to midnight UTC here, so look at the `code` before you wait. `download_limit_reached`: The account's files, or this one file, were downloaded as much as one day allows: 200 GB by link, 20 GB of them for one file, and 50 GB with your key, what we put into your own storage included; a tenth of each for a team that has never bought credits, and 20 GB to one internet address for all such teams together. The message says which amount is used up. When it is the one for your key, a start with `deliver_to` is refused too, while a job we accepted before is still delivered. `downloaded_bytes_per_day` in the account has your number. `Retry-After` counts to midnight UTC here too. `upload_limit_reached`: As much came in as one day allows: 200 GB, files you sent and links we fetched together, or 20 GB for a team that has never bought credits, and from one internet address for all such teams together. The message says which amount is used up. `uploaded_bytes_per_day` in the account has your number. A job whose files are here already still starts and runs; one whose link we have not fetched yet fails free, with this same code; a job of a batch waits instead. `Retry-After` counts to midnight UTC here too. */
         E429: {
             headers: {
                 /** @description Quote this when you write to us. */
@@ -6434,6 +9761,10 @@ export type components = {
         };
     };
     parameters: {
+        /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+        BatchIdempotencyKey: string;
+        /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+        BatchWait: number;
         /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
         IdempotencyKey: string;
         /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
@@ -6475,9 +9806,2176 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    listBatches: {
+        parameters: {
+            query?: {
+                /** @description Made at this time or later. */
+                created_after?: string;
+                /** @description Made before this time. */
+                created_before?: string;
+                /** @description `next_cursor` of the page before. */
+                cursor?: string;
+                /** @description `false`: everything that has not ended, also in states that may come later. `true`: everything that has. */
+                finished?: boolean;
+                /** @description Ended at this time or later. */
+                finished_after?: string;
+                /** @description Ended before this time. */
+                finished_before?: string;
+                /** @description How many at most. A page can hold fewer, or none at all: only `next_cursor: null` means the end. */
+                limit?: number;
+                /** @description Only with exactly this reference. */
+                reference?: string;
+                /** @description Only these states, with commas between: `queued,running`. */
+                status?: string[];
+                /** @description Only this tool. */
+                tool?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of batches. */
+            200: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    getBatch: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: never;
+            path: {
+                /** @description The batch's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch. */
+            200: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    deleteBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The batch's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone. The same answer when you delete it again, for at least 30 days. */
+            204: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    cancelBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The batch's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch. */
+            200: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    downloadBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `ETag` of the bytes you have. When they are still the same you get 304 without them. */
+                "If-None-Match"?: string;
+                /** @description The `ETag` of the bytes you have. When it is still the same file, `Range` counts; otherwise you get the whole new one. */
+                "If-Range"?: string;
+                /** @description Only these bytes, for example `bytes=1048576-` for everything after the first megabyte. */
+                Range?: string;
+            };
+            path: {
+                /** @description The batch's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ZIP. */
+            200: {
+                headers: {
+                    /** @description Always `bytes`. */
+                    "Accept-Ranges"?: string;
+                    /** @description Its name. */
+                    "Content-Disposition"?: string;
+                    /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
+                    ETag?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The part you asked for with `Range`. */
+            206: {
+                headers: {
+                    /** @description Which bytes these are, and how many there are: `bytes 1048576-9437183/9437184`. */
+                    "Content-Range"?: string;
+                    /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
+                    ETag?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The bytes you named in `If-None-Match` are still the same. No body, and nothing counts toward the downloads of the day. */
+            304: {
+                headers: {
+                    /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
+                    ETag?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            416: components["responses"]["E416"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchAddSubtitles: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSubtitlesBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchAddWatermark: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWatermarkBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCaptureWebpage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureWebpageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCleanAudio: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanAudioBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCleanPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchColorizeImage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColorizeImageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCompressImage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompressImageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCompressPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompressPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCompressVideo: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompressVideoBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchConvert: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCropImage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CropImageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchCropPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CropPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchDeletePdfPages: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletePdfPagesBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchEditMetadata: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMetadataBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchEditVideo: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditVideoBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchExtractPdfImages: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractPdfImagesBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchFileInfo: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileInfoBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchGrayscalePdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrayscalePdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchMakeSpeech: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeSpeechBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchMakeThumbnail: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeThumbnailBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchMergePdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergePdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchOcrPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OcrPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchPdfToOnePage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfToOnePageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchProtectPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtectPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchReadBankStatement: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadBankStatementBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRemoveBackground: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveBackgroundBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRemoveImageWatermark: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveImageWatermarkBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRemoveMetadata: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveMetadataBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRemovePdfWatermark: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemovePdfWatermarkBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchReorderPdfPages: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderPdfPagesBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRepairPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchRotatePdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotatePdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchSplitPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchTranscribe: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscribeBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchUnlockPdf: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockPdfBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    batchUpscaleImage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the whole batch has ended, or this many seconds pass. Good for a small one; for a big one use `webhook_url`. You get the same batch either way, so look at `status`. `Retry-After` says when to ask again. */
+                wait?: components["parameters"]["BatchWait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this batch, up to 255 plain characters (ASCII), with the rules of a single job. The same request again gives the same batch back, also when both arrive at the same moment, and nothing runs or costs twice. We remember it until the files of the batch are deleted, and never less than 24 hours after the start. The same means: the same files and options in the same order. When not one of its jobs succeeded and none was canceled, the key is free again. A different `webhook_url` of the batch is added to the first, and each is called, up to 10 for one batch; an address in an entry of `jobs` goes in with the first request only. A `deliver_to` in an entry may be signed anew, with the rules of a single job: the newest link is the one we use, as long as the file is not there yet. Without a key a repeated call is a second batch, and costs a second time: always send one. To run only the failed ones again, start a new batch with them and a new key. */
+                "Idempotency-Key"?: components["parameters"]["BatchIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpscaleImageBatchInput"];
+            };
+        };
+        responses: {
+            /** @description The batch, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The batch's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the batch has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     listDeliveries: {
         parameters: {
             query?: {
+                /** @description Only about this batch. */
+                batch_id?: string;
                 /** @description Made at this time or later. */
                 created_after?: string;
                 /** @description `next_cursor` of the page before. */
@@ -7062,6 +12560,8 @@ export interface operations {
     listJobs: {
         parameters: {
             query?: {
+                /** @description Only jobs of this batch, in the order you sent them. */
+                batch_id?: string;
                 /** @description Made at this time or later. */
                 created_after?: string;
                 /** @description Made before this time. */
