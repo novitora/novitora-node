@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import { AbortError, APIError, NovitoraError } from "./errors.js";
+import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
 import { type RequestOptions, type Transport, uploadKey } from "./transport.js";
 
@@ -11,6 +11,8 @@ type FileObject = components["schemas"]["FileObject"];
 export interface LazyFile {
   readonly name: string;
   blob(): Promise<Blob>;
+  /** Fails when the file cannot be opened. A batch asks for this first, before it sends any of its files. */
+  check?(): Promise<unknown>;
 }
 
 /**
@@ -32,6 +34,8 @@ const ONE_REQUEST = 20 * 1024 * 1024;
 /** Parts sent at the same time, over all files of one run, and over all runs of a client too. With more of them on a
  * slow line, each would be so slow that it runs into its time limit. */
 const AT_ONCE = 4;
+/** What a batch takes. It only keeps somebody from sending thousands of files for a batch that is then refused. */
+const MOST_JOBS = 1000;
 
 export type Limiter = <T>(work: () => Promise<T>, signal?: AbortSignal) => Promise<T>;
 
@@ -100,6 +104,12 @@ const isFile = (value: string | object): boolean =>
 
 const lastPart = (path: string): string => path.split(/[\\/]/).pop() || "file";
 
+/** What `fetch` got when it did not get the file is no file. */
+const checkAnswer = (value: unknown, field: string): void => {
+  if (typeof Response !== "undefined" && value instanceof Response && !value.ok)
+    throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+};
+
 /** The bytes of a file, with its name. They are read only when they are sent. */
 export const openFile = async (value: unknown, field: string): Promise<OpenedFile> => {
   if (value instanceof Blob) {
@@ -110,7 +120,7 @@ export const openFile = async (value: unknown, field: string): Promise<OpenedFil
     return { blob: new Blob([value as Uint8Array<ArrayBuffer>]), name: "file" };
   }
   if (typeof Response !== "undefined" && value instanceof Response) {
-    if (!value.ok) throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+    checkAnswer(value, field);
     let name = "file";
     try {
       name = lastPart(decodeURIComponent(new URL(value.url).pathname));
@@ -155,6 +165,31 @@ export const formOf = async (fields: [name: string, value: string | OpenedFile][
   return form(await Promise.all(pieces.map((piece) => piece.arrayBuffer())));
 };
 
+/** Does the work for all of them, a few at a time and in their order. The first one that fails stops the others. */
+const forEach = async <T>(
+  all: readonly T[],
+  signal: AbortSignal | undefined,
+  work: (one: T, signal: AbortSignal) => Promise<void>,
+): Promise<void> => {
+  const stop = new AbortController();
+  const both = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  let failure: unknown;
+  const waiting = all.values();
+  const worker = async (): Promise<void> => {
+    for (const one of waiting) {
+      if (stop.signal.aborted) return;
+      try {
+        await work(one, both);
+      } catch (error) {
+        failure ??= error;
+        stop.abort();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  if (failure !== undefined) throw failure;
+};
+
 /** Sends a file and gives it back as the API sees it. With the same key a repeat goes on where the first one stopped. */
 export const sendFile = async (
   client: Transport,
@@ -162,18 +197,20 @@ export const sendFile = async (
   key: string,
   limit: Limiter,
   options: RequestOptions,
+  patient = false,
 ): Promise<FileObject> => {
   const { blob, name } = file;
   const own: RequestOptions = { ...options, idempotencyKey: key };
   if (blob.size <= ONE_REQUEST) {
     const body = await formOf([["file", file]]);
-    const call = { method: "POST", path: "/v1/files", body, headers: { "content-type": body.type }, takesKey: true };
+    const headers = { "content-type": body.type };
+    const call = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient };
     return limit(() => client.json<FileObject>(call, own), options.signal);
   }
 
   const ask = () =>
     client.json<FileObject>(
-      { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true },
+      { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true, patient },
       own,
     );
   let uploaded = await ask();
@@ -219,6 +256,62 @@ export const sendFile = async (
 /** What a start sends: a form that holds the files, or JSON that names them. */
 export type StartBody = { body: Blob } | { json: Record<string, unknown> };
 
+/** A file of the caller's, and where its id goes. */
+interface Local {
+  field: string;
+  place: number;
+  /** Where it stands, for an error: `files[17]`. */
+  spot: string;
+  value: unknown;
+  put: (id: string) => void;
+}
+
+/**
+ * Finds the files in a tool's input. Everything is looked at before anything is sent, so a slip fails at once and costs
+ * nothing. `entry` says which one of a batch's `jobs` it is: `jobs[3].`.
+ */
+const lookAt = (input: object, entry = ""): { json: Record<string, unknown>; local: Local[]; named: number } => {
+  const json: Record<string, unknown> = {};
+  const local: Local[] = [];
+  let named = 0;
+  const look = (value: unknown, name: string, place: number, isMany: boolean, put: (id: string) => void): unknown => {
+    const wantsFile = name === "file" || name === "files" || name === "subtitles";
+    if ((typeof value !== "object" && !(wantsFile && isText(value) && value)) || value === null) return value;
+    const field = `${entry}${name}`;
+    const spot = isMany ? `${field}[${place}]` : field;
+    const reference = referenceOf(value, spot);
+    if (reference !== undefined) {
+      named++;
+      return reference;
+    }
+    if (!isFile(value)) {
+      if (wantsFile)
+        throw new NovitoraError(
+          `\`${spot}\` is no file: give a link, an id, a job, a Blob, bytes, a Response, or fromPath("…").`,
+        );
+      return value; // an option that is an object, of a tool newer than this library
+    }
+    local.push({ field, place, spot, value, put });
+    return undefined;
+  };
+  for (const [name, value] of Object.entries(input)) {
+    if (Array.isArray(value)) {
+      const list: unknown[] = [];
+      json[name] = list;
+      value.forEach((one, place) => {
+        list[place] = look(one, name, place, true, (id) => {
+          list[place] = id;
+        });
+      });
+    } else {
+      json[name] = look(value, name, 0, false, (id) => {
+        json[name] = id;
+      });
+    }
+  }
+  return { json, local, named };
+};
+
 /**
  * Turns a tool's input into what the start sends. Small files travel in the start itself, so deleting the job deletes
  * them too. Bigger ones, and files that stand beside links or ids, are sent first and named by their id.
@@ -230,43 +323,7 @@ export const prepareInput = async (
   limit: Limiter,
   options: RequestOptions,
 ): Promise<StartBody> => {
-  // Everything is looked at before anything is sent, so a slip fails at once and costs nothing.
-  const json: Record<string, unknown> = {};
-  const local: { field: string; place: number; value: unknown; put: (id: string) => void }[] = [];
-  let named = 0;
-  const look = (value: unknown, field: string, place: number, put: (id: string) => void): unknown => {
-    const wantsFile = field === "file" || field === "files" || field === "subtitles";
-    if ((typeof value !== "object" && !(wantsFile && isText(value) && value)) || value === null) return value;
-    const reference = referenceOf(value, field);
-    if (reference !== undefined) {
-      named++;
-      return reference;
-    }
-    if (!isFile(value)) {
-      if (wantsFile)
-        throw new NovitoraError(
-          `\`${field}\` is no file: give a link, an id, a job, a Blob, bytes, a Response, or fromPath("…").`,
-        );
-      return value; // an option that is an object, of a tool newer than this library
-    }
-    local.push({ field, place, value, put });
-    return undefined;
-  };
-  for (const [field, value] of Object.entries(input)) {
-    if (Array.isArray(value)) {
-      const list: unknown[] = [];
-      json[field] = list;
-      value.forEach((one, place) => {
-        list[place] = look(one, field, place, (id) => {
-          list[place] = id;
-        });
-      });
-    } else {
-      json[field] = look(value, field, 0, (id) => {
-        json[field] = id;
-      });
-    }
-  }
+  const { json, local, named } = lookAt(input);
   if (local.length === 0) return { json };
 
   const files = await Promise.all(local.map(async (one) => ({ ...one, opened: await openFile(one.value, one.field) })));
@@ -283,20 +340,71 @@ export const prepareInput = async (
     return { body: await formOf(fields) };
   }
 
-  const stop = new AbortController();
-  const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal;
-  let failure: unknown;
-  await Promise.all(
-    files.map(async ({ field, place, opened, put }) => {
-      try {
-        const own = { ...options, signal };
-        put((await sendFile(client, opened, await uploadKey(key, field, place), limit, own)).id);
-      } catch (error) {
-        failure ??= error;
-        stop.abort();
-      }
-    }),
-  );
-  if (failure !== undefined) throw failure;
+  await forEach(files, options.signal, async ({ field, place, opened, put }, signal) => {
+    put((await sendFile(client, opened, await uploadKey(key, field, place), limit, { ...options, signal })).id);
+  });
   return { json };
+};
+
+/** The bytes themselves, inside the call. An empty file cannot be sent on its own; so only its own job fails. */
+const EMPTY = "data:application/octet-stream;base64,";
+
+/**
+ * Turns the input of a batch into the JSON that starts it. A batch takes no form, so every file of this side is sent
+ * first and named by its id.
+ */
+export const prepareBatch = async (
+  client: Transport,
+  input: Record<string, unknown>,
+  key: string,
+  limit: Limiter,
+  options: RequestOptions,
+): Promise<Record<string, unknown>> => {
+  const { jobs, ...beside } = input;
+  const { json, local } = lookAt(beside);
+  if (Array.isArray(jobs)) {
+    json.jobs = jobs.map((job: unknown, place) => {
+      if (typeof job !== "object" || job === null || Array.isArray(job) || isFile(job))
+        throw new NovitoraError(
+          `\`jobs[${place}]\` is not what one job takes, such as { file, to: "pdf" }. A list of files is \`files\`.`,
+        );
+      const entry = lookAt(job, `jobs[${place}].`);
+      local.push(...entry.local);
+      return entry.json;
+    });
+  } else if (jobs !== undefined) json.jobs = jobs;
+  if (local.length === 0) return json;
+
+  const most = Math.max(...[json.files, json.jobs].map((list) => (Array.isArray(list) ? list.length : 0)));
+  if (most > MOST_JOBS) throw new NovitoraError(`A batch takes ${MOST_JOBS} files or jobs, and this one has ${most}.`);
+  // One file can stand in many places, such as a film that becomes ten sizes. It is sent once.
+  const files = new Map<unknown, Local[]>();
+  for (const one of local) files.set(one.value, [...(files.get(one.value) ?? []), one]);
+  const all = [...files.values()];
+  await forEach(all, options.signal, async (places) => {
+    const { spot, value } = places[0] as Local;
+    checkAnswer(value, spot);
+    await (value as LazyFile).check?.();
+  });
+  await forEach(all, options.signal, async (places, signal) => {
+    const { field, place, spot, value } = places[0] as Local;
+    const opened = await openFile(value, spot);
+    let id = EMPTY;
+    if (opened.blob.size > 0) {
+      const own = { ...options, signal };
+      const sending = sendFile(client, opened, await uploadKey(key, field, place), limit, own, true);
+      id = (await sending.catch((error) => Promise.reject(at(spot, opened.name, error)))).id;
+    }
+    for (const { put } of places) put(id);
+  });
+  return json;
+};
+
+/** Says which of a thousand files it was, when the API refuses one. */
+const at = (spot: string, name: string, error: unknown): unknown => {
+  if (error instanceof InvalidRequestError) {
+    error.message = `${spot} (${name}): ${error.message}`;
+    Object.assign(error, { param: spot });
+  }
+  return error;
 };

@@ -59,6 +59,21 @@ describe.concurrent("live", () => {
     expect(hasEnded(error.job)).toBe(true);
   });
 
+  it("runs a batch from the disk and by link, and a file that fails stops nothing", async () => {
+    const response = await fetch(process.env.NOVITORA_SAMPLE_PDF ?? sample("offer.pdf"));
+    const place = join(folder, "batch.pdf");
+    await writeFile(place, new Uint8Array(await response.arrayBuffer()));
+    const files = [fromPath(place), sample("locked.pdf"), sample("terms.pdf")];
+    const batch = await novitora.batches.run("compress-pdf", { files });
+    expect(batch.counts).toMatchObject({ total: 3, succeeded: 2, failed: 1 });
+    expect(batch.failures?.map((one) => [one.batch_index, one.error.code])).toEqual([[1, "password_required"]]);
+    const path = await save(novitora.download(batch), join(folder, "batch.zip"));
+    expect((await readFile(path)).subarray(0, 2).toString()).toBe("PK");
+    const places: unknown[] = [];
+    for await (const job of novitora.jobs.list({ batch_id: batch.id })) places.push(job.batch_index);
+    expect(places).toEqual([0, 1, 2]);
+  });
+
   it("names the field that is wrong", async () => {
     const wrong = novitora.run("compress-pdf", { file: sample("offer.pdf"), levl: 1 } as object);
     await expect(wrong).rejects.toMatchObject({ code: "unknown_option", param: "levl" });

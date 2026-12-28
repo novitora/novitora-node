@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Read by the type check only: each line after "@ts-expect-error" has to be wrong.
-import type { components, FileInput, Novitora } from "../src/index.js";
+import { type Batch, type components, type FileInput, type Novitora, verifyWebhook } from "../src/index.js";
 
 export const check = async (novitora: Novitora, file: FileInput, name: string): Promise<void> => {
   const job = await novitora.run("convert", { file, to: "a-format-of-2028" });
@@ -27,6 +27,17 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   // @ts-expect-error that the licence allows it is said, never left out
   await novitora.fonts.add({ file });
   const { family }: { family: string | null } = await novitora.fonts.add({ file, licensed: true });
-  for await (const one of novitora.jobs.list({ status: "failed" }))
+  const batch: Batch = await novitora.batches.run("convert", { files: [file, job], to: "a-format-of-2028" });
+  await novitora.batches.start("merge-pdf", { jobs: [{ files: [file] }, { files: [job], file_name: "all" }] });
+  // @ts-expect-error this tool takes several files for one job, so its batch takes `jobs`
+  await novitora.batches.run("merge-pdf", { files: [file] });
+  // @ts-expect-error a misspelt field in an entry
+  await novitora.batches.run("compress-pdf", { jobs: [{ file, levl: "strong" }] });
+  await novitora.batches.run(name as string, { files: [file], anything: 1 });
+  await novitora.batches.wait(batch, { onUpdate: ({ counts }) => console.log(counts.succeeded) });
+  await novitora.download(batch);
+  const event = await verifyWebhook<Batch>("", {}, { secret: "whsec_" });
+  console.log(event.data.counts.failed);
+  for await (const one of novitora.jobs.list({ batch_id: batch.id, status: "failed" }))
     console.log(one.id, pages, no, text, delivery?.host, family);
 };

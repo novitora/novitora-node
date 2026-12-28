@@ -6,8 +6,8 @@ import type { components } from "./generated/openapi.js";
 import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
 
 type Schemas = components["schemas"];
-/** A job or a file, as the API gave it, or its id. */
-export type DownloadSource = Schemas["Job"] | Schemas["FileObject"] | string;
+/** A job, a batch or a file, as the API gave it, or its id. */
+export type DownloadSource = Schemas["Job"] | Schemas["Batch"] | Schemas["FileObject"] | string;
 
 /** This long without a single byte, and the connection counts as broken. */
 const SILENCE_MS = 60_000;
@@ -36,7 +36,7 @@ export class Download {
     readonly contentType: string | null,
     /** The bytes as they come. When the connection breaks it goes on where it stopped. */
     readonly stream: ReadableStream<Uint8Array>,
-    /** True when a job has several files, and this is a ZIP with all of them. */
+    /** True for a ZIP with all files of a job that has several, or with all results of a batch. */
     readonly isZip: boolean = false,
   ) {}
 
@@ -55,19 +55,29 @@ export class Download {
 
 interface Place {
   call: CallSpec;
-  /** Of a single file. A ZIP is packed when it is asked for, so nobody knows its size before. */
+  /** Of a single file. Nobody knows the name and the size of a ZIP before it comes. */
   file: { name: string; size: number | null } | undefined;
 }
 
 /** Where the bytes are: the link, or the API itself when there is none. */
 const placeOf = async (client: Transport, source: DownloadSource, options: RequestOptions): Promise<Place> => {
-  let thing: Schemas["Job"] | Schemas["FileObject"];
+  let thing: Exclude<DownloadSource, string>;
   if (typeof source !== "string") thing = source;
   else if (source.startsWith("job_")) {
     thing = await client.json<Schemas["Job"]>({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
+  } else if (source.startsWith("batch_")) {
+    thing = await client.json<Schemas["Batch"]>({ method: "GET", path: `/v1/batches/${segment(source)}` }, options);
   } else
     thing = await client.json<Schemas["FileObject"]>({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
 
+  if ("counts" in thing) {
+    const batch = thing as Schemas["Batch"];
+    // Without a link the API says why: the batch has not ended, or it has no ZIP.
+    const call: CallSpec = batch.download_url
+      ? { method: "GET", path: batch.download_url, auth: false }
+      : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
+    return { call, file: undefined };
+  }
   const isJob = "outputs" in thing;
   if (isJob) {
     const job = thing as Schemas["Job"];

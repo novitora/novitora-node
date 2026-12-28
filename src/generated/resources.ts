@@ -101,6 +101,33 @@ export class Jobs {
   }
 }
 
+export class Batches {
+  readonly #client: Transport;
+  constructor(client: Transport) {
+    this.#client = client;
+  }
+
+  /** List batches */
+  list(query: Query<"listBatches"> = {}, options: RequestOptions = {}): Pages<Schemas["Batch"]> {
+    return new Pages<Schemas["Batch"]>(this.#client, { method: "GET", path: "/v1/batches", query }, options);
+  }
+
+  /** Read a batch */
+  get(id: string, query: Query<"getBatch"> = {}, options: RequestOptions = {}): Promise<Schemas["Batch"]> {
+    return this.#client.json<Schemas["Batch"]>({ method: "GET", path: `/v1/batches/${segment(id)}`, query }, options);
+  }
+
+  /** Delete a batch, its jobs and all their files now */
+  delete(id: string, options: RequestOptions = {}): Promise<void> {
+    return this.#client.json<void>({ method: "DELETE", path: `/v1/batches/${segment(id)}` }, options);
+  }
+
+  /** Stop a batch */
+  cancel(id: string, options: RequestOptions = {}): Promise<Schemas["Batch"]> {
+    return this.#client.json<Schemas["Batch"]>({ method: "POST", path: `/v1/batches/${segment(id)}/cancel` }, options);
+  }
+}
+
 export class Webhooks {
   readonly #client: Transport;
   constructor(client: Transport) {

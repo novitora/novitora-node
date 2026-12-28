@@ -22,8 +22,10 @@ names, rules and live tests. A change of behaviour here belongs there too.
 - **Never twice:** every start and upload carries a repeat key, the same one on each try, and it stands on the error when
   all tries were in vain. `ONE_REQUEST` in `src/files.ts` never changes: it decides what a repeat looks like.
 - **One layer repeats:** three tries in all, in `Transport.send()`. Only two places count for themselves and send once
-  below: a download, three tries for each break after which it got on (`PROGRESS`), and waiting for a job, which goes on
-  for five minutes or `maxWait`.
+  below: a download, three tries for each break after which it got on (`PROGRESS`), and waiting for a job or a batch,
+  which goes on for five minutes or `maxWait`. What a batch sends is `patient`: a `Retry-After` counts as no try there.
+- **A batch is JSON only,** so its files are sent first, a few at a time. What is wrong with a file fails only its own job:
+  never make it an exception, and an empty file goes inside the call because the API refuses it on its own.
 - **Nothing prints the key:** it stands in a `#private` field, and no message quotes it.
 - **Text is never a path.** `file` takes links and ids as text; a file of the disk only through `fromPath()`. Otherwise
   an address from a stranger could send a server's own files.
@@ -40,7 +42,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
 
 ## Layout
 
-`src/client.ts` run, start, wait, upload, download · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
+`src/client.ts` run, start, upload, download · `src/batches.ts` the same for many files · `src/wait.ts` waiting for a
+job or a batch · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
 file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call ·
 `src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
 `test/live/` the list every language runs.
