@@ -212,23 +212,6 @@ you. Waiting for a job goes on through a break of five minutes, or for as long a
 uses `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and the certificates of the system. A `baseURL` with `http://` sends the key
 and the files unencrypted: that is for a test, or for your own network.
 
-## From 1.3 or earlier
-
-Those releases speak our old API, which is gone.
-
-| Until 1.3                                  | Since 1.4                                                 |
-| ------------------------------------------ | --------------------------------------------------------- |
-| `convert({ file: "a.docx", to: "pdf" })`   | `run("convert", { file: fromPath("a.docx"), to: "pdf" })` |
-| `convert({ fileUrl, to: "pdf" })`          | `run("convert", { file: "https://…", to: "pdf" })`        |
-| `operations.run({ name: "merge", files })` | `run("merge-pdf", { files })`                             |
-| `wait: false`, then `jobs.wait(fileId)`    | `start(…)`, then `wait(id)`                               |
-| `result.saveTo(path)`                      | `save(novitora.download(job), path)`                      |
-| `credits.retrieve()`                       | `account.get()`                                           |
-| `sign()`                                   | `passes.create({ … })`                                    |
-| `verifyWebhook(body, header, secret)`      | `verifyWebhook(body, headers, { secret })`                |
-
-You need a key that begins with `nvt_`. Make one on your [API keys page](https://novitora.com/account/api-keys).
-
 ## Support
 
 Questions and bugs: [GitHub issues](https://github.com/novitora/novitora-node/issues) or the
