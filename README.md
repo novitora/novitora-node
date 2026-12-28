@@ -166,7 +166,7 @@ await novitora.tools.get("convert", { from_format: "docx", to: "pdf" }); // opti
 await novitora.account.get(); // credits and limits
 ```
 
-Also `files`, `formats`, `webhooks`, `deliveries` and `passes`. `novitora.request("GET", "/v1/…")` makes any other call.
+Also `files`, `fonts`, `formats`, `webhooks`, `deliveries` and `passes`. `novitora.request("GET", "/v1/…")` makes any other call.
 
 ## In a web page
 
