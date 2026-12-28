@@ -53,7 +53,7 @@ export class APIError extends NovitoraError {
   override name = "APIError";
   /** The HTTP status. */
   readonly status: number;
-  /** For programs, such as `unknown_option`. A code never changes its meaning; new ones can appear. */
+  /** For programs, such as `unknown_option`. New codes can appear. */
   readonly code: string | undefined;
   /** The field the error is about. */
   readonly param: string | undefined;
