@@ -3466,7 +3466,7 @@ export type components = {
          */
         ErrorDetail: {
             /**
-             * @description For programs. A code never changes its meaning; new ones can appear.
+             * @description For programs. New codes can appear.
              *
              *     Why a job can fail:
              *     - `unsupported_conversion`: We cannot turn this format into that one. (retryable: no)
@@ -5500,7 +5500,7 @@ export type components = {
                 [key: string]: unknown;
             };
             /**
-             * @description `stable`: the full promise, 12 months' notice before anything stops (until 30 June 2027 we may still correct a mistake with 30 days' notice). `preview`: new, and it may still change 30 days after we say so. `ending`: it stops at `ends_at`.
+             * @description `stable`: made to build on. You hear 12 months before it stops or changes in a way that can break your program (until 30 June 2027 we may still correct a mistake with 30 days' notice). `preview`: new, and it may still change 30 days after we say so. `ending`: it stops at `ends_at`.
              * @example stable
              */
             stage: string;
@@ -5562,7 +5562,7 @@ export type components = {
             /** @description The job has `outputs`. */
             returns_files: boolean;
             /**
-             * @description `stable`: the full promise, 12 months' notice before anything stops (until 30 June 2027 we may still correct a mistake with 30 days' notice). `preview`: new, and it may still change 30 days after we say so. `ending`: it stops at `ends_at`.
+             * @description `stable`: made to build on. You hear 12 months before it stops or changes in a way that can break your program (until 30 June 2027 we may still correct a mistake with 30 days' notice). `preview`: new, and it may still change 30 days after we say so. `ending`: it stops at `ends_at`.
              * @example stable
              */
             stage: string;
