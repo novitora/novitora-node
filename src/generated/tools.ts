@@ -75,6 +75,16 @@ export interface ToolInputs {
   "file-info": Partial<Schemas["FileInfoInput"]>;
   /** Save a web page */
   "capture-webpage": Partial<Schemas["CaptureWebpageInput"]>;
+  /** Speech to text */
+  "transcribe": Partial<Schemas["TranscribeInput"]>;
+  /** Text to speech */
+  "make-speech": Partial<Schemas["MakeSpeechInput"]>;
+  /** Colour an old photo */
+  "colorize-image": Partial<Schemas["ColorizeImageInput"]>;
+  /** Remove an image watermark */
+  "remove-image-watermark": Partial<Schemas["RemoveImageWatermarkInput"]>;
+  /** Bank statement to a table */
+  "read-bank-statement": Partial<Schemas["ReadBankStatementInput"]>;
 }
 
 /** The facts a tool puts into `data` of its job. A tool that is not here gives none. */
@@ -84,4 +94,7 @@ export interface ToolData {
   "remove-pdf-watermark": Schemas["RemovePdfWatermarkData"];
   "file-info": Schemas["FileInfoData"];
   "capture-webpage": Schemas["CaptureWebpageData"];
+  "transcribe": Schemas["TranscribeData"];
+  "make-speech": Schemas["MakeSpeechData"];
+  "read-bank-statement": Schemas["ReadBankStatementData"];
 }

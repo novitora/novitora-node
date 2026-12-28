@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Read by the type check only: each line after "@ts-expect-error" has to be wrong.
-import type { FileInput, Novitora } from "../src/index.js";
+import type { components, FileInput, Novitora } from "../src/index.js";
 
 export const check = async (novitora: Novitora, file: FileInput, name: string): Promise<void> => {
   const job = await novitora.run("convert", { file, to: "a-format-of-2028" });
@@ -20,5 +20,10 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   const pages: number | null | undefined = data?.page_count;
   // @ts-expect-error a fact that is a number, not a text
   const no: string | null | undefined = data?.page_count;
-  for await (const one of novitora.jobs.list({ status: "failed" })) console.log(one.id, pages, no);
+  const speech = await novitora.run("transcribe", { file, deliver_to: "https://storage.example.com/text" });
+  const text: string | undefined = speech.data?.text;
+  // @ts-expect-error a field that came later: a job you kept from before has none, not even null
+  const delivery: components["schemas"]["JobDelivery"] | null = speech.delivery;
+  for await (const one of novitora.jobs.list({ status: "failed" }))
+    console.log(one.id, pages, no, text, delivery?.host);
 };
