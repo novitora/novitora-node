@@ -10,9 +10,17 @@ import {
   NovitoraError,
   retryAfterSeconds,
 } from "./errors.js";
-import { type FileInput, type Limiter, openFile, prepareInput, sendFile, uploadLimiter } from "./files.js";
+import {
+  type FileInput,
+  type Limiter,
+  openFile,
+  prepareInput,
+  type StartBody,
+  sendFile,
+  uploadLimiter,
+} from "./files.js";
 import type { components } from "./generated/openapi.js";
-import { Account, Deliveries, Files, Formats, Jobs, Passes, Tools, Webhooks } from "./generated/resources.js";
+import { Account, Deliveries, Files, Fonts, Formats, Jobs, Passes, Tools, Webhooks } from "./generated/resources.js";
 import type { ToolData, ToolInputs } from "./generated/tools.js";
 import { canWaitForOthers } from "./runtime.js";
 import {
@@ -62,6 +70,10 @@ const ENDED = new Set(["succeeded", "failed", "canceled"]);
 /** True when the job has ended. A state that you do not know means: not yet. */
 export const hasEnded = (job: { status: string }): boolean => ENDED.has(job.status);
 
+/** What was prepared, as the part of a call that carries it. */
+const carried = (body: StartBody): Pick<CallSpec, "body" | "json" | "headers"> =>
+  "body" in body ? { ...body, headers: { "content-type": body.body.type } } : body;
+
 /** The calls for files, and `upload`, which makes several of them. */
 class FilesWithUpload extends Files {
   readonly #client: Transport;
@@ -84,6 +96,31 @@ class FilesWithUpload extends Files {
   }
 }
 
+/** The calls for the fonts of your team, and `add`, which takes the font itself too. */
+class FontsWithAdd extends Fonts {
+  readonly #client: Transport;
+  readonly #uploads: Limiter | undefined;
+
+  constructor(client: Transport, uploads: Limiter | undefined) {
+    super(client);
+    this.#client = client;
+    this.#uploads = uploads;
+  }
+
+  /**
+   * Adds a font to those of your team, so that its files are drawn in it. `licensed: true` is your word that the
+   * font's licence allows that. It takes some seconds until the font is `ready`: read it again with `get()`.
+   */
+  async add(input: Schemas["FontInput"], options: RequestOptions = {}): Promise<Schemas["Font"]> {
+    const key = repeatKeyOf(options);
+    return keyed(key, async () => {
+      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), options);
+      const call: CallSpec = { method: "POST", path: "/v1/fonts", takesKey: true, ...carried(body) };
+      return this.#client.json<Schemas["Font"]>(call, { ...options, idempotencyKey: key });
+    });
+  }
+}
+
 /**
  * The Novitora API.
  *
@@ -99,6 +136,7 @@ export class Novitora {
   readonly account: Account;
   readonly deliveries: Deliveries;
   readonly files: FilesWithUpload;
+  readonly fonts: FontsWithAdd;
   readonly formats: Formats;
   readonly jobs: Jobs;
   readonly passes: Passes;
@@ -113,6 +151,7 @@ export class Novitora {
     this.account = new Account(client);
     this.deliveries = new Deliveries(client);
     this.files = new FilesWithUpload(client, this.#uploads);
+    this.fonts = new FontsWithAdd(client, this.#uploads);
     this.formats = new Formats(client);
     this.jobs = new Jobs(client);
     this.passes = new Passes(client);
@@ -209,8 +248,7 @@ export class Novitora {
         method: "POST",
         path,
         takesKey: true,
-        ...body,
-        ...("body" in body ? { headers: { "content-type": body.body.type } } : {}),
+        ...carried(body),
         ...(hold > 0 ? { query: { wait: hold }, hold } : {}),
       };
       return this.#client.json<Job>(call, { ...options, idempotencyKey: key });

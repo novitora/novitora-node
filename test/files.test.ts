@@ -80,6 +80,20 @@ it("small files travel in the start itself, with their names and the options", a
   expect(form.get("file_name")).toBe("all");
 });
 
+it("a font travels in the call that adds it, and a link or an id is only named", async () => {
+  const { novitora, seen } = await setup((_, response) => json(response, 201, { id: "font_1", status: "checking" }));
+  await novitora.fonts.add({ file: new File(["font"], "Brand.ttf"), licensed: true });
+  const form = await new Response(new Uint8Array(seen[0]?.body as Buffer), {
+    headers: { "content-type": seen[0]?.headers["content-type"] as string },
+  }).formData();
+  expect([(form.get("file") as File).name, form.get("licensed")]).toEqual(["Brand.ttf", "true"]);
+  const link = { file: "https://example.com/Brand.ttf", licensed: true };
+  expect((await novitora.fonts.add(link, { idempotencyKey: "brand" })).id).toBe("font_1");
+  expect(JSON.parse(String(seen[1]?.body))).toEqual(link);
+  expect(seen[1]?.headers["idempotency-key"]).toBe("brand");
+  expect(seen.map((one) => one.path)).toEqual(["/v1/fonts", "/v1/fonts"]);
+});
+
 it("files beside links are sent first, each with a key of its own that a second run makes again", async () => {
   let sent = 0;
   const { novitora, seen } = await setup((request, response) =>

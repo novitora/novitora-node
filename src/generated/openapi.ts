@@ -194,6 +194,54 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/fonts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List fonts
+         * @description Newest first, with those that were added at https://novitora.com/account/fonts. Needs a live key of the team, which an administrator makes: not a personal key, a test key, an app's sign-in or a web page's pass.
+         */
+        get: operations["listFonts"];
+        put?: never;
+        /**
+         * Add a font
+         * @description For teams on Business and Enterprise. Takes TTF, OTF, WOFF and WOFF2, up to 50 MB for one; a team can have 500 fonts and 1 GB together. A collection (TTC) holds several fonts: send each in a file of its own, or drop it at https://novitora.com/account/fonts. We check a font and write it anew before anything is drawn with it. That takes a few seconds, and until then it is `checking`. Every job of the team that starts once it is `ready` has it. A font of the same family and style takes the place of the one you had, which is then gone. You can also send a form (`multipart/form-data`) with the same fields and the font itself as `file`. Needs a live key of the team, which an administrator makes: not a personal key, a test key, an app's sign-in or a web page's pass.
+         */
+        post: operations["addFont"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fonts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a font
+         * @description Ask again until it is no longer `checking`. A font whose place another one took answers 404. Needs a live key of the team, which an administrator makes: not a personal key, a test key, an app's sign-in or a web page's pass.
+         */
+        get: operations["getFont"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a font
+         * @description No job that starts after this has it. A job that is running keeps it to its end, and files that were made with it stay as they are. Needs a live key of the team, which an administrator makes: not a personal key, a test key, an app's sign-in or a web page's pass.
+         */
+        delete: operations["deleteFont"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/formats": {
         parameters: {
             query?: never;
@@ -829,7 +877,7 @@ export type paths = {
         put?: never;
         /**
          * Make a preview picture
-         * @description A small picture of the first page of a PDF or Office file, of a picture, or of a video one second after its start. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, heif, cr2, cr3, crw, nef, arw, dng, raf, rw2, orf, pef, docx, doc, odt, rtf, xlsx, xls, ods, pptx, ppt, odp, docm, dot, dotx, xlsm, pptm, pot, potx, pps, ppsx, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: png. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An Office file is printed first, and may have at most 150 MB for that. A bigger one fails with `file_too_large`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description A small picture of the first page of a PDF or Office file, of a picture, or of a video one second after its start. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, heif, cr2, cr3, crw, nef, arw, dng, raf, rw2, orf, pef, docx, doc, odt, rtf, xlsx, xls, ods, pptx, ppt, odp, docm, dot, dotx, xlsm, pptm, pot, potx, pps, ppsx, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: png. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An Office file is printed first, and may have at most 150 MB for that. A bigger one fails with `file_too_large`. A font that is neither in an Office file nor here is replaced by a similar one, and the warning `font_replaced` names it. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["makeThumbnail"];
         delete?: never;
@@ -3773,6 +3821,82 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description A font of your team. Files that name it are drawn in it: Word, Excel and PowerPoint files, web pages, emails and drawings. The words of a watermark and of subtitles are not, and neither are the jobs of a web page's pass or of a test key. */
+        Font: {
+            /**
+             * Format: date-time
+             * @description When it was added.
+             * @example 2026-12-21T10:00:00Z
+             */
+            created_at: string;
+            /** @description Why it was refused. Null otherwise. */
+            error: components["schemas"]["ErrorDetail"] | null;
+            /**
+             * Format: date-time
+             * @description Null for a team on Business or Enterprise: its fonts stay until it deletes them. For a team that has left both: when we delete them, 90 days after. Until then no job uses them, and all of them are back when the team is.
+             * @example 2026-12-21T10:00:00Z
+             */
+            expires_at: string | null;
+            /**
+             * @description The family, as the font itself says it. A file that names this family is drawn in it. Null until the font is checked.
+             * @example Brandon Grotesque
+             */
+            family: string | null;
+            /**
+             * @description What we keep: a WOFF or WOFF2 becomes one of these two. Null until the font is checked.
+             * @example otf
+             */
+            format: string | null;
+            /**
+             * @description Its id.
+             * @example font_3iQ1izGx9yGQdRb4NBW0t1
+             */
+            id: string;
+            /**
+             * @description The name of the file it came in.
+             * @example BrandonGrotesque-Bold.otf
+             */
+            name: string;
+            /** @description The font says of itself that it may not be put into documents. Your licence can allow it all the same, so this stops nothing. Null until the font is checked. */
+            restricted: boolean | null;
+            /**
+             * Format: int64
+             * @description Bytes of what we keep. Null until the font is checked.
+             * @example 88412
+             */
+            size: number | null;
+            /**
+             * @description `checking`: we look at it, which takes seconds. `ready`: every job that starts now has it. `refused`: see `error`. A refused font is gone after 24 hours.
+             * @example ready
+             */
+            status: string;
+            /**
+             * @description Which one of the family it is. Null until the font is checked.
+             * @example Bold
+             */
+            style: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A font, and your word that your team may use it here. */
+        FontInput: {
+            /**
+             * @description The font. One of: a link (`https://…`), a file you sent (`file_…`), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the font itself, up to 50 MB.
+             * @example https://example.com/fonts/BrandonGrotesque-Bold.otf
+             */
+            file: FileInput;
+            /** @description Say `true`: your licence for this font allows us to keep it, and to use it in the files we make for your team. Anything else answers 422 `invalid_option`. */
+            licensed: boolean;
+        };
+        /** @description A page of fonts. */
+        FontList: {
+            /** @description The fonts. */
+            data: components["schemas"]["Font"][];
+            /** @description Send it as `cursor` for the next page. Null on the last. */
+            next_cursor: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description A file format. */
         Format: {
             /**
@@ -4047,7 +4171,7 @@ export type components = {
              *     - `unchanged`: The file came back as it was: it had this format already, we could not make it smaller (or only by losing letters or pictures), there was nothing to cut off, or it was not locked. The message says which.
              *     - `reduced`: The result is smaller or coarser than you would expect: fewer pixels, fewer pictures a second, flat triangles instead of smooth surfaces, a simpler drawing, or the exact look instead of text you can edit. The message says what.
              *     - `left_out`: Something in the file could not be carried over. The message names it.
-             *     - `font_replaced`: A font is neither in the file nor here, so another one stands in.
+             *     - `font_replaced`: A font that the file asks for is missing, so another one stands in. The message names it and says how your team can add its own fonts (`POST /v1/fonts`).
              *     - `crop_cut`: The part you asked for reached past the edge, so the result is smaller.
              *     - `pages_skipped`: Some of the pages you asked for are not in the file.
              *     - `signature_broken`: The PDF was signed. The file has changed, so the signature no longer holds. Every tool that changes a PDF can give this one, except the two that refuse a signed PDF: `ocr-pdf` and `remove-pdf-watermark`.
@@ -6245,7 +6369,7 @@ export type components = {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description `missing_option`: Something required is not there, or the tool was given nothing to do. `unknown_option`: There is no such option, field or filter here. The message names the nearest one. `invalid_option`: The value is not allowed. `option_not_supported`: The option exists, but not for this kind of file. Never for an option that is `false` or has its default value. `unsupported_conversion`: We cannot turn this format into that one. `file_not_found`: The body names a file or job we do not have. `idempotency_key_reused`: This key was already used for a different request. The message names what it made. `input_job_failed`: The job you want the file from has failed, was canceled or was deleted. `test_file_required`: Test keys take our sample files, and what their own jobs made. For your own files use a live key: a new account has 250 free credits. `limit_reached`: As many webhooks, passes, stored files, stored bytes, files in one job or pass, or addresses told about one job (10), as allowed. The message says which, and how to make room. `unsupported_file`: This tool does not take this kind of file. (Any other reason a job can fail may also come here, when we see it before we accept the job.) */
+        /** @description `missing_option`: Something required is not there, or the tool was given nothing to do. `unknown_option`: There is no such option, field or filter here. The message names the nearest one. `invalid_option`: The value is not allowed. `option_not_supported`: The option exists, but not for this kind of file. Never for an option that is `false` or has its default value. `unsupported_conversion`: We cannot turn this format into that one. `file_not_found`: The body names a file or job we do not have. `idempotency_key_reused`: This key was already used for a different request. The message names what it made. `input_job_failed`: The job you want the file from has failed, was canceled or was deleted. `test_file_required`: Test keys take our sample files, and what their own jobs made. For your own files use a live key: a new account has 250 free credits. `limit_reached`: As many webhooks, passes, fonts, stored files, stored bytes, files in one job or pass, or addresses told about one job (10), as allowed, or your plan has none of these. The message says which, and how to make room. `unsupported_file`: This tool does not take this kind of file. (Any other reason a job can fail may also come here, when we see it before we accept the job.) */
         E422: {
             headers: {
                 /** @description Quote this when you write to us. */
@@ -6760,6 +6884,144 @@ export interface operations {
             409: components["responses"]["E409"];
             413: components["responses"]["E413"];
             415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    listFonts: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` of the page before. */
+                cursor?: string;
+                /** @description How many at most. A page can hold fewer, or none at all: only `next_cursor: null` means the end. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fonts. */
+            200: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FontList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    addFont: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Any text of yours, up to 255 plain characters (ASCII), remembered for 24 hours. An empty one is no key. The same font again returns the same font instead of adding it anew. After one that was refused the key is free again. When you have deleted it, every request with this key answers 409 `already_deleted` for 24 hours. The same when another font has taken its place. A different request with the same key is refused with `idempotency_key_reused`. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FontInput"];
+            };
+        };
+        responses: {
+            /** @description The font, `checking`. */
+            201: {
+                headers: {
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description Its own address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Font"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    getFont: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The font's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The font. */
+            200: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Font"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
+    deleteFont: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The font's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone. The same answer when you delete it again, for at least 30 days. */
+            204: {
+                headers: {
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
             422: components["responses"]["E422"];
             429: components["responses"]["E429"];
             500: components["responses"]["E500"];

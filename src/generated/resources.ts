@@ -198,3 +198,25 @@ export class Passes {
     return this.#client.json<void>({ method: "DELETE", path: `/v1/passes/${segment(id)}` }, options);
   }
 }
+
+export class Fonts {
+  readonly #client: Transport;
+  constructor(client: Transport) {
+    this.#client = client;
+  }
+
+  /** List fonts */
+  list(query: Query<"listFonts"> = {}, options: RequestOptions = {}): Pages<Schemas["Font"]> {
+    return new Pages<Schemas["Font"]>(this.#client, { method: "GET", path: "/v1/fonts", query }, options);
+  }
+
+  /** Read a font */
+  get(id: string, options: RequestOptions = {}): Promise<Schemas["Font"]> {
+    return this.#client.json<Schemas["Font"]>({ method: "GET", path: `/v1/fonts/${segment(id)}` }, options);
+  }
+
+  /** Delete a font */
+  delete(id: string, options: RequestOptions = {}): Promise<void> {
+    return this.#client.json<void>({ method: "DELETE", path: `/v1/fonts/${segment(id)}` }, options);
+  }
+}

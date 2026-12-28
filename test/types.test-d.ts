@@ -24,6 +24,9 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   const text: string | undefined = speech.data?.text;
   // @ts-expect-error a field that came later: a job you kept from before has none, not even null
   const delivery: components["schemas"]["JobDelivery"] | null = speech.delivery;
+  // @ts-expect-error that the licence allows it is said, never left out
+  await novitora.fonts.add({ file });
+  const { family }: { family: string | null } = await novitora.fonts.add({ file, licensed: true });
   for await (const one of novitora.jobs.list({ status: "failed" }))
-    console.log(one.id, pages, no, text, delivery?.host);
+    console.log(one.id, pages, no, text, delivery?.host, family);
 };
