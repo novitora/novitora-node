@@ -20,5 +20,9 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   const pages: number | null | undefined = data?.page_count;
   // @ts-expect-error a fact that is a number, not a text
   const no: string | null | undefined = data?.page_count;
-  for await (const one of novitora.jobs.list({ status: "failed" })) console.log(one.id, pages, no);
+  const speech = await novitora.run("transcribe", { file, deliver_to: "https://storage.example.com/text" });
+  const text: string | undefined = speech.data?.text;
+  // @ts-expect-error a field that came later: a job you kept from before has none
+  const host: string = speech.delivery.host;
+  for await (const one of novitora.jobs.list({ status: "failed" })) console.log(one.id, pages, no, text, host);
 };

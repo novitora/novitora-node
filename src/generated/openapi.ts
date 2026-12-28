@@ -54,7 +54,7 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * Read one
+         * Read a delivery
          * @description To see how a resend went.
          */
         get: operations["getDelivery"];
@@ -76,7 +76,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Send it again
+         * Send a delivery again
          * @description Goes back into the queue and is sent within seconds, instead of a try that was still waiting: read the deliveries to see how it went. It is one try; automatic tries that were left go on. At most 5 a minute for one delivery, 60 for the team, 10 with test keys. Same event id, and the job as it is now. Goes to the webhook's present address, with its present `auth`, headers and secret. Works for 30 days, also for a job's own `webhook_url`. Answers 404 when the job or the webhook is gone, and 409 while the webhook is switched off or we have stopped the app it belongs to. For an address that one job named it is 409 too once the key that started the job was switched off or changed at once, its person has left or may no longer make keys, or its app was disconnected or stopped.
          */
         post: operations["resendDelivery"];
@@ -250,7 +250,7 @@ export type paths = {
         post?: never;
         /**
          * Delete a job and its files now
-         * @description Stops it first if it has not ended: that is free. A job that ended a moment before keeps its price; to know which it was, cancel it first. Deletes its results, its data, its record, the log of our calls about it, its `webhook_url`, and the files that came with it. A file you sent on its own, or that another job made, stays. We make no more calls about it; one that is already on its way can still arrive. A job that waits for its result fails. When a web page's pass deletes one, its files and data go at once, while your own keys still see the record, file names and `reference` included, and your webhooks are still told, without files. An id we do not have, or that is not yours, answers 404, so a wrong id never looks like a deletion.
+         * @description Stops it first if it has not ended: that is free. A job that ended a moment before keeps its price, and so does one whose result is on its way to `deliver_to`, which stops; to know which it was, cancel it first. Deletes its results, its data, its record, the log of our calls about it, its `webhook_url`, and the files that came with it. A file you sent on its own, or that another job made, stays. We make no more calls about it; one that is already on its way can still arrive. A job that waits for its result fails. When a web page's pass deletes one, its files and data go at once, while your own keys still see the record, file names and `reference` included, and your webhooks are still told, without files. An id we do not have, or that is not yours, answers 404, so a wrong id never looks like a deletion.
          */
         delete: operations["deleteJob"];
         options?: never;
@@ -269,7 +269,7 @@ export type paths = {
         put?: never;
         /**
          * Stop a job
-         * @description You pay nothing for it. The answer is final: `canceled`, or, when the job had ended a moment before, that job with its price.
+         * @description You pay nothing for it. The answer is final: `canceled`, or, when the job had ended a moment before, that job with its price. While the result is on its way to `deliver_to` the work is done: then this ends the delivery, and the job is `succeeded`, with its price.
          */
         post: operations["cancelJob"];
         delete?: never;
@@ -369,7 +369,7 @@ export type paths = {
         put?: never;
         /**
          * Make a pass for a web page
-         * @description Your server asks, your page uses. Give one pass to one visitor your server knows or has checked, for the few jobs that visitor needs. The page can start only the tools you allow, and sees only its own jobs and files. It may send files, start those tools, and read, download, cancel and delete what it made. Everything else answers 403: a link (the page sends the file itself, or your server starts the job), the account, `webhook_url`, `reference`, another pass. A pass cannot set or read webhooks. To hear about its jobs, your own server sets one with its key and looks at the `reference` you gave the pass; the page itself asks again. It has its own limit of 60 requests a minute. For each allowed job it may hold 10 files at one time and send 50 in all; with a tool that takes more files, as many as that tool takes and twice as many in all. It downloads at most 1 GB, or ten times its `max_file_size` when that is more. All live passes of a team together make at most 300 starts and changes and 1,200 reads a minute, and get at most a fifth of its queue, storage, uploads and downloads; of that storage and those uploads one pass gets at most a fifth. Together with the team's apps they get at most half of its running jobs and of its minutes without a price. So visitors never stop your own server. A pass stops within 10 seconds when you delete it, when the key that made it is switched off or its time is over, or when that key is changed for a new one and the old text stops at once. When that key loses the right `run`, its passes can only read. When that key works only from certain addresses, this counts when the pass is made, not when a visitor uses it. Made with a key that makes no links, it gives none either. Made with a test key, it is a test pass. Needs an API key.
+         * @description Your server asks, your page uses. Give one pass to one visitor your server knows or has checked, for the few jobs that visitor needs. The page can start only the tools you allow, and sees only its own jobs and files. It may send files, start those tools, and read, download, cancel and delete what it made. Everything else answers 403: a link (the page sends the file itself, or your server starts the job), the account, `webhook_url`, `deliver_to`, `reference`, another pass. A pass cannot set or read webhooks. To hear about its jobs, your own server sets one with its key and looks at the `reference` you gave the pass; the page itself asks again. It has its own limit of 60 requests a minute. For each allowed job it may hold 10 files at one time and send 50 in all; with a tool that takes more files, as many as that tool takes and twice as many in all. It downloads at most 1 GB, or ten times its `max_file_size` when that is more. All live passes of a team together make at most 300 starts and changes and 1,200 reads a minute, and get at most a fifth of its queue, storage, uploads and downloads; of that storage and those uploads one pass gets at most a fifth. Together with the team's apps they get at most half of its running jobs and of its minutes without a price. So visitors never stop your own server. A pass stops within 10 seconds when you delete it, when the key that made it is switched off or its time is over, or when that key is changed for a new one and the old text stops at once. When that key loses the right `run`, its passes can only read. When that key works only from certain addresses, this counts when the pass is made, not when a visitor uses it. Made with a key that makes no links, it gives none either. Made with a test key, it is a test pass. Needs an API key.
          */
         post: operations["createPass"];
         delete?: never;
@@ -469,7 +469,7 @@ export type paths = {
         put?: never;
         /**
          * Add a watermark
-         * @description Writes text across a file. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: same format. Needs `text`. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 45 minutes. Latin, Greek and Cyrillic letters, digits, spaces and common signs, `%` and `\` among them. Long words are made smaller until they fit, and a photo is first turned the way it was taken. An animation stays one, and every picture of it gets the words. So does every page of a PDF or a TIFF. All pictures of an animation together may have 140 megapixels, such as 150 of 1,280 x 720, and less when each is larger than 4K. A bigger one fails with `file_too_large`. A video keeps its format, and its main sound track stays as it is. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. A PDF with a digital signature loses it, with the warning `signature_broken`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Writes see-through text across the middle: at a slant on a page or a picture, straight on a video. Its place and size cannot be chosen. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: same format. Needs `text`. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 45 minutes. Latin, Greek and Cyrillic letters, digits, spaces and common signs, `%` and `\` among them. Long words are made smaller until they fit, and a photo is first turned the way it was taken. An animation stays one, and every picture of it gets the words. So does every page of a PDF or a TIFF. All pictures of an animation together may have 140 megapixels, such as 150 of 1,280 x 720, and less when each is larger than 4K. A bigger one fails with `file_too_large`. A video keeps its format, and its main sound track stays as it is. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. A PDF with a digital signature loses it, with the warning `signature_broken`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["addWatermark"];
         delete?: never;
@@ -509,7 +509,7 @@ export type paths = {
         put?: never;
         /**
          * Clean up a recording
-         * @description Removes noise and silence and evens out loudness, together in one job. Takes: mp3, wav, m4a, aac, flac, ogg, opus, wma, aiff. Gives: chosen format. Needs at least one of `remove_noise`, `remove_silence`, `loudness_lufs`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Up to 2 hours. With `remove_noise` one hour in mono and half an hour in stereo; more than two channels then become two. Where silence is cut, a pause of at most 0.2 seconds stays. Chapters are then removed, because they would stand in the wrong places. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Removes noise and silence and evens out loudness, together in one job. To cut a recording, or to change its speed or pitch, use `convert`. Takes: mp3, wav, m4a, aac, flac, ogg, opus, wma, aiff. Gives: chosen format. Needs at least one of `remove_noise`, `remove_silence`, `loudness_lufs`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Up to 2 hours. With `remove_noise` one hour in mono and half an hour in stereo; more than two channels then become two. Where silence is cut, a pause of at most 0.2 seconds stays. Chapters are then removed, because they would stand in the wrong places. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["cleanAudio"];
         delete?: never;
@@ -532,6 +532,26 @@ export type paths = {
          * @description Removes scripts, attached files, media, every link that leads out of the document, and its title, author and other details. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links inside the document, bookmarks and form fields stay. A form of the old XFA kind is removed, with what was typed into it. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["cleanPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tools/colorize-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Colour an old photo
+         * @description Adds colour to a black and white photo. Takes: jpg, png, webp, tiff, bmp. Gives: jpg for a jpg, png for everything else. 20 credits, fixed. Files up to 100 MB. Works at most 10 minutes. Takes up to 64 megapixels as a `jpg` and 48 as anything else, and gives as many back. More fails with `file_too_large`. Which colours things had is a guess: a dress that was red can come out blue. A photo that has colours gets new ones. See-through parts become white, and of several pictures in a file only the first one is used, both with the warning `left_out`. Runs on machines we rent. Should our limit for them run out late in a month, new starts answer 503 `temporarily_unavailable` until the month ends, and nothing is charged. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         */
+        post: operations["colorizeImage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -609,7 +629,7 @@ export type paths = {
         put?: never;
         /**
          * Convert a file
-         * @description Turns a file into another format, or several pictures into one PDF or one GIF. It does not translate, and it does not take the pictures out of a PDF. Takes: any of 248 formats. Gives: the new format. Give it `file`, or `files` for several pictures. 1 credit (2 for Word, Excel and PowerPoint to and from PDF), plus 1 for each started minute after the first. Files up to 1 GB. A Word, Excel or PowerPoint file to PDF, and a PDF to one of them, costs 2 credits for the first minute. We take the second one when the work begins; if it cannot be paid, the job ends free. `GET /v1/tools/convert` with both formats shows the price. Several pictures in `files` become one file, in your order: a `pdf` with a page for each, or a `gif` that shows them one after another. For any other format start one job for each file. PDFs are joined by `merge-pdf`; a document that belongs between them is turned into a PDF first. How big a file may be depends on its format, from 4 MB for `toml` to 1 GB for video, sound and archives: see `max_file_size` in `GET /v1/formats`. How long we may work on it depends on the pair: 45 minutes for video, sound and reading scans, 15 for everything else (`max_run_seconds`, when you ask `GET /v1/tools/convert` with both formats). Asking for the format the file already has: pictures, video and audio are made again with your options; an archive is refused with `unsupported_conversion`; anything else comes back as it was, with the warning `unchanged`. It costs the same as any job. For some pages of a PDF as a PDF use `split-pdf`. HTML, Markdown, LaTeX and emails become a PDF or a picture on machines we rent, drawn without the web. What an HTML or Markdown file names at `https://` addresses is fetched before, but not for a test key, a web page's pass or an AI assistant. Should our limit for these machines run out late in a month, new starts of these four answer 503 `temporarily_unavailable` until the month ends, and nothing is charged. A video is cut and cropped as it plays, then turned and mirrored, and sized last: `width` and `height` are those of the finished video. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`, or several pictures as `files`.
+         * @description Turns a file into another format, or several pictures into one PDF or one GIF. It also cuts sound, or changes its speed or pitch; the format can stay the same. A PDF turned into pictures gives one for each page, not the photos inside it. It does not translate. Takes: any of 248 formats. Gives: the new format. Give it `file`, or `files` for several pictures. 1 credit (2 for Word, Excel and PowerPoint to and from PDF), plus 1 for each started minute after the first. Files up to 1 GB. A Word, Excel or PowerPoint file to PDF, and a PDF to one of them, costs 2 credits for the first minute. We take the second one when the work begins; if it cannot be paid, the job ends free. `GET /v1/tools/convert` with both formats shows the price. Several pictures in `files` become one file, in your order: a `pdf` with a page for each, or a `gif` that shows them one after another. For any other format start one job for each file. PDFs are joined by `merge-pdf`; a document that belongs between them is turned into a PDF first. How big a file may be depends on its format, from 4 MB for `toml` to 1 GB for video, sound and archives: see `max_file_size` in `GET /v1/formats`. How long we may work on it depends on the pair: 45 minutes for video, sound and reading scans, 15 for everything else (`max_run_seconds`, when you ask `GET /v1/tools/convert` with both formats). Asking for the format the file already has: pictures, video and audio are made again with your options; an archive is refused with `unsupported_conversion`; anything else comes back as it was, with the warning `unchanged`. It costs the same as any job. For some pages of a PDF as a PDF use `split-pdf`. HTML, Markdown, LaTeX and emails become a PDF or a picture on machines we rent, drawn without the web. What an HTML or Markdown file names at `https://` addresses is fetched before, but not for a test key, a web page's pass or an AI assistant. Should our limit for these machines run out late in a month, new starts of these four answer 503 `temporarily_unavailable` until the month ends, and nothing is charged. A video is cut and cropped as it plays, then turned and mirrored, and sized last: `width` and `height` are those of the finished video. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`, or several pictures as `files`.
          */
         post: operations["convert"];
         delete?: never;
@@ -778,6 +798,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/tools/make-speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Text to speech
+         * @description Reads a text or a document aloud, in English. Takes: txt, md, pdf, docx, epub. Gives: mp3 or wav. Facts in `data` (`MakeSpeechData`): `character_count`. Give it `file` or `text`. 2 credits for each started 1,000 characters. Files up to 1 GB. Works at most 45 minutes. Takes texts of up to 100,000 characters, which is about 100 minutes of speech. A longer one fails before we read it, free, with `time_limit_reached`, and so does a `docx` or an `epub` with more than 512 MB in it, pictures included. The price counts the characters that are read aloud, spaces and signs too, and all of it is kept aside before we read. Several spaces or line breaks in a row count as one. Of an `md` file only the words count, not the signs of its layout. The voices speak English. They read a text in another language as if it were English. The law of the EU wants people to know that a machine is speaking, so the file carries a signed mark that says so (C2PA). You hear nothing of it. When we cannot write it, the job fails, free, and you get no file. Runs on our own server, and on machines we rent when that one is busy. Once those have used up most of our limit for a month, new starts of teams that never bought credits answer 503 `temporarily_unavailable` until it ends, and nothing is charged. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         */
+        post: operations["makeSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tools/make-thumbnail": {
         parameters: {
             query?: never;
@@ -829,7 +869,7 @@ export type paths = {
         put?: never;
         /**
          * Make a scan searchable
-         * @description Adds real text behind the picture of a scan. Takes: pdf, jpg, png. Gives: pdf; the whole text as an extra file with the label `text`. Facts in `data` (`OcrPdfData`): `text`, `truncated`, `page_count`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. Pages that already have text stay as they are. A PDF with a digital signature is refused with `cannot_make_result`: adding the text would break the signature. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Adds real text behind the picture of a scan, and gives you the text. Takes: pdf, jpg, png. Gives: pdf; the whole text as an extra file with the label `text`. Facts in `data` (`OcrPdfData`): `text`, `truncated`, `page_count`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. Pages that already have text stay as they are. A PDF with a digital signature is refused with `cannot_make_result`: adding the text would break the signature. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["ocrPdf"];
         delete?: never;
@@ -878,6 +918,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/tools/read-bank-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bank statement to a table
+         * @description Every payment as a row. Takes: pdf. Gives: xlsx or csv. Facts in `data` (`ReadBankStatementData`): `transactions`, `verification`, `page_count`, `truncated`. 4 credits for each page. Files up to 1 GB. Works at most 15 minutes. We add up the rows and compare them with the balances and sums that the statement prints. When most of them contradict it, the job fails, free, with `cannot_make_result`: you never get a table that the statement itself disproves. A scan is read too, but you get it only when its numbers add up. The PDF from the bank's website is always better. The `xlsx` has a second sheet, `Verification`, which says how we checked and names each row to look at. The table is found by its headings, such as date, description, money in and balance, in more than 20 languages. Takes up to 500 pages. A longer PDF fails before we read it, free, with `too_many_pages`: cut it with `split-pdf` first. The price counts the pages of the PDF, and all of it is kept aside before we read. To leave out pages of advertising or terms, use `delete-pdf-pages` first. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         */
+        post: operations["readBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tools/remove-background": {
         parameters: {
             query?: never;
@@ -892,6 +952,26 @@ export type paths = {
          * @description Cuts the subject out of a photo. Takes: jpg, png, webp, tiff, bmp. Gives: png. 5 credits, fixed. Files up to 100 MB. Works at most 10 minutes. The result has at most 2,048 pixels on its longer side. A bigger picture comes back that size, with the warning `reduced`. Of an animation or a file with several pictures only the first one is used, with the warning `left_out`. A picture without a subject fails with `nothing_found`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["removeBackground"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tools/remove-image-watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an image watermark
+         * @description Finds the words or the logo that lie over a picture, and paints what may be behind them. Takes: jpg, png, webp, tiff, bmp. Gives: png as a rule; a jpg can stay a jpg. 20 credits, fixed. Files up to 100 MB. Works at most 10 minutes. For pictures that are yours, or that you may change. Takes up to 12 megapixels. More fails with `file_too_large`. Only the mark changes: every other pixel stays as you sent it. A `jpg` stays one where that is possible, and otherwise comes back as a `png`, or as a `tiff` when it has the colours of print (CMYK). Look at the `content_type` of the result. A picture in which we find no mark fails with `nothing_found`, and one that is covered almost everywhere with `cannot_make_result`. Of several pictures in a file only the first one is used, with the warning `left_out`. Runs on machines we rent. Should our limit for them run out late in a month, new starts answer 503 `temporarily_unavailable` until the month ends, and nothing is charged. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         */
+        post: operations["removeImageWatermark"];
         delete?: never;
         options?: never;
         head?: never;
@@ -969,7 +1049,7 @@ export type paths = {
         put?: never;
         /**
          * Repair a PDF
-         * @description Fixes a PDF that does not open. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. A file that cannot be mended is drawn anew from the pages that can still be read, with the warning `left_out`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Fixes a PDF that does not open. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. What is still in the file comes back as it was. What is gone, such as a page or a picture, is left out, with the warning `left_out`. Text whose font is gone is written in another one, with the warning `font_replaced`. A letter that cannot be written again is an empty box, with `left_out`. When too little of the file is left the job fails with `file_damaged`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["repairPdf"];
         delete?: never;
@@ -1012,6 +1092,26 @@ export type paths = {
          * @description Cuts a PDF into several. Takes: pdf. Gives: one pdf per part. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Each part keeps what belongs to its pages: links, bookmarks and form fields, and also title and author. A file attached to the PDF as a whole is left out, with the warning `left_out`. Tags for screen readers stay as well. When that is not possible the warning `accessibility_tags_lost` says so. Nothing of a page that is left out stays behind in the file: not its text, not the descriptions of its pictures, not its bookmarks. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["splitPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tools/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech to text
+         * @description Writes down what is said. Takes: mp3, wav, m4a, aac, flac, ogg, opus, wma, aiff, mp4, mov, m4v, webm, mkv, avi. Gives: txt; subtitles as an extra file with the label `srt`, and every word with its times as a JSON file with the label `data`. Facts in `data` (`TranscribeData`): `language`, `duration_seconds`, `text`, `segments`, `truncated`. 2 credits for each started minute of the recording. Files up to 1 GB. Works at most 45 minutes. Takes recordings of up to 2 hours. A longer one fails before we listen to it, free, with `time_limit_reached`. The price counts the minutes in `duration_seconds`, silence too, and all of it is kept aside before we listen. When the sound of a video begins later than its picture, the time before it is free. Of several sound tracks the main one is used. A video without sound fails with `nothing_found`. When nobody speaks the job succeeds, and `text` is empty. It does not tell the speakers apart. Runs on our own server, and on machines we rent when that one is busy. Once those have used up most of our limit for a month, new starts of teams that never bought credits answer 503 `temporarily_unavailable` until it ends, and nothing is charged. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         */
+        post: operations["transcribe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1106,14 +1206,14 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * List them
+         * List webhooks
          * @description Newest first. A team key sees all of the team, a personal key and an app only their own.
          */
         get: operations["listWebhooks"];
         put?: never;
         /**
          * Add an address we call
-         * @description Made with a team key it tells you about every job of the team, whichever key started it, with its results. It belongs to the team: it goes on when the key that made it is changed for a new one or runs out, and even when that key is switched off, unless somebody stops it there too. Made with a personal key it tells only about what this person started, and stops for good when they leave the team or may no longer make keys. Made by an app it tells only about the jobs that app started for this person, and stops for good when they leave, may no longer make keys, or the app is disconnected. A new webhook can start a loop: a job your receiver starts ends too, so filter by `tools` or look at `flow`. The secret is shown only now. Every call is signed; when your server wants a sign-in as well, say how in `auth`.
+         * @description Made with a team key it tells you about every job of the team, whichever key started it, with its results. It belongs to the team: it goes on when the key that made it is changed for a new one or runs out, and even when that key is switched off, unless somebody stops it there too. Made with a personal key it tells only about what this person started, and stops for good when they leave the team or may no longer make keys. Made by an app it tells only about the jobs that app started for this person, and stops for good when they leave the team or the app is disconnected. A new webhook can start a loop: a job your receiver starts ends too, so filter by `tools` or look at `flow`. The secret is shown only now. Every call is signed; when your server wants a sign-in as well, say how in `auth`.
          */
         post: operations["createWebhook"];
         delete?: never;
@@ -1130,21 +1230,21 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * Read one
+         * Read a webhook
          * @description The secret is not shown again.
          */
         get: operations["getWebhook"];
         put?: never;
         post?: never;
         /**
-         * Remove one
+         * Remove a webhook
          * @description It gets nothing more, also no waiting tries. Platforms repeat this call by themselves, so removing it again answers 204 too. An id we do not have, or that is not yours, answers 404.
          */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
         /**
-         * Change one
+         * Change a webhook
          * @description Send only what changes. It counts at once, also for tries that are still waiting: those that no longer fit end. Switching it off ends them all as `failed`; you can send them again by hand. Switching it on again, a new `url`, a new `auth` and new `headers` start the count of failures anew. Switching it on also clears `disabled_reason` and makes it yours (`url_set_by`); after `person_lost_access` or `app_disconnected` it stays off, and this answers 409 `webhook_disabled`. What happened while it was off is not sent later: read `GET /v1/jobs?finished_after=…`.
          */
         patch: operations["updateWebhook"];
@@ -1181,7 +1281,7 @@ export type paths = {
         put?: never;
         /**
          * Send a sample event
-         * @description A made-up finished job with the type `webhook.test`, signed and signed in like a real one. It says `"test": true`, its id answers 404, and its link opens a small sample file. It works while the webhook is switched off or rests, but answers 409 while we have stopped its app. It fetches a fresh token, and changes nothing about the webhook. We wait for your server as long as with a real call, up to 15 seconds, and with `oauth` the time for the token comes on top: give this request a minute. The answer shows what your server said. It is one try, which is not repeated. At most 10 a minute for the team.
+         * @description A made-up finished job with the type `webhook.test`, signed and signed in like a real one. It says `"test": true`, its id answers 404, and its link opens a small sample file. It works while the webhook is switched off or rests, but answers 409 while we have stopped its app, and after `person_lost_access` or `app_disconnected`. It fetches a fresh token, and changes nothing about the webhook. We wait for your server as long as with a real call, up to 15 seconds, and with `oauth` the time for the token comes on top: give this request a minute. The answer shows what your server said. It is one try, which is not repeated. At most 10 a minute for the team.
          */
         post: operations["testWebhook"];
         delete?: never;
@@ -1273,7 +1373,7 @@ export type components = {
             available: number | null;
             /**
              * Format: int64
-             * @description Kept aside for jobs that have not ended: the starting price when a job is accepted, and the price of a further minute just before it begins. An app sees what its own jobs hold. When the job ends it is charged or given back, so a `402` can pass by itself.
+             * @description Kept aside for jobs that have not ended: the starting price when a job is accepted, and the price of a further minute just before it begins. A price that counts what is in the file, such as its pages, is kept aside whole before the work begins. An app sees what its own jobs hold. When the job ends it is charged or given back, so a `402` can pass by itself.
              */
             held: number;
         } & {
@@ -1283,7 +1383,7 @@ export type components = {
         AccountLimits: {
             /**
              * Format: int64
-             * @description What may be downloaded by link in a day, by anybody. A quarter of it may be read with your key as well. Any one file, or ZIP of a job, gets a tenth of the whole team's number by link, so one shared link cannot stop the others. The bytes that go out are counted; each opening of a link counts as at least 64 KB.
+             * @description What may be downloaded by link in a day, by anybody. A quarter of it may be read with your key as well, and what we put into your own storage (`deliver_to`) counts there. Any one file, or ZIP of a job, gets a tenth of the whole team's number by link, so one shared link cannot stop the others. The bytes that go out are counted; each opening of a link counts as at least 64 KB.
              */
             downloaded_bytes_per_day: number;
             /**
@@ -1382,6 +1482,23 @@ export type components = {
         /** @description What `add-subtitles` takes. */
         AddSubtitlesInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -1439,6 +1556,23 @@ export type components = {
         };
         /** @description What `add-watermark` takes. */
         AddWatermarkInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -1571,6 +1705,23 @@ export type components = {
         /** @description What `capture-webpage` takes. */
         CaptureWebpageInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -1661,6 +1812,23 @@ export type components = {
         /** @description What `clean-audio` takes. */
         CleanAudioInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -1745,6 +1913,23 @@ export type components = {
         /** @description What `clean-pdf` takes. */
         CleanPdfInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -1794,8 +1979,88 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What `colorize-image` takes. */
+        ColorizeImageInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
+             */
+            expires_in?: number;
+            /**
+             * File
+             * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `jpg`, `png`, `webp`, `tiff`, `bmp`.
+             * @example https://novitora.com/samples/black-and-white.jpg
+             */
+            file: FileInput;
+            /**
+             * Name of the result
+             * @description A name for the result, without its ending: we put the right one on it, and a number when there are several. It never changes how the file is read (`convert` has `from_format` for that).
+             * @example invoice-1042
+             */
+            file_name?: string;
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the job and in webhooks, so a flow that begins when a job ends can skip the jobs it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description Stop, free of charge, before the job costs more than this. When the tool's starting price is higher, nothing starts.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number, but not a person's name. Comes back in the job, in webhooks and in lists, and you can search by it.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `compress-image` takes. */
         CompressImageInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -1881,6 +2146,23 @@ export type components = {
         /** @description What `compress-pdf` takes. */
         CompressPdfInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -1957,6 +2239,23 @@ export type components = {
         };
         /** @description What `compress-video` takes. */
         CompressVideoInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -2074,6 +2373,23 @@ export type components = {
              * @default 0
              */
             crop_y?: number;
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * DPI
              * Format: int32
@@ -2324,7 +2640,7 @@ export type components = {
             transparency_threshold?: number;
             /**
              * Transparent color
-             * @description Make this colour see-through (`svg` to `png`).
+             * @description Make this colour see-through (`svg` to `png`), for example `#ffffff`.
              * @example #FFFFFF
              */
             transparent_color?: string;
@@ -2382,6 +2698,23 @@ export type components = {
              * @default 0
              */
             crop_y?: number;
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -2449,6 +2782,23 @@ export type components = {
              */
             crop_top_mm?: number;
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -2500,6 +2850,23 @@ export type components = {
         };
         /** @description What `delete-pdf-pages` takes. */
         DeletePdfPagesInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -2639,6 +3006,23 @@ export type components = {
              */
             copyright?: string;
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Description
              * @description Description. Not shown back in the job.
              */
@@ -2742,6 +3126,23 @@ export type components = {
              * @default 0
              */
             crop_y?: number;
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * End seconds
              * @description Where to stop, after `start_seconds`. Past the end means the end.
@@ -2853,7 +3254,7 @@ export type components = {
             [key: string]: unknown;
         };
         /**
-         * @description What went wrong. The same object in an HTTP error and in a failed job.
+         * @description What went wrong. The same object in an HTTP error, in a failed job and in a failed delivery.
          * @example {
          *       "code": "file_unreachable",
          *       "message": "The link answered 404: there is nothing there. Check the link, or upload the file.",
@@ -3022,6 +3423,46 @@ export type components = {
          *       "docs_url": "https://novitora.com/docs/api/errors/content_refused",
          *       "request_id": null
          *     }
+         * @example {
+         *       "code": "delivery_link_expired",
+         *       "message": "The upload link had ended when the result was ready, or it had been used before. Make a new one for each job, and let it live longer.",
+         *       "param": null,
+         *       "retryable": false,
+         *       "docs_url": "https://novitora.com/docs/api/errors/delivery_link_expired",
+         *       "request_id": null
+         *     }
+         * @example {
+         *       "code": "delivery_refused",
+         *       "message": "The storage refused the result: it answered 403 SignatureDoesNotMatch. Check how the link was signed, and what it may do.",
+         *       "param": null,
+         *       "retryable": false,
+         *       "docs_url": "https://novitora.com/docs/api/errors/delivery_refused",
+         *       "request_id": null
+         *     }
+         * @example {
+         *       "code": "delivery_unreachable",
+         *       "message": "The storage did not take the result in 3 tries. The last time it answered 503 SlowDown. Take it from the job instead.",
+         *       "param": null,
+         *       "retryable": false,
+         *       "docs_url": "https://novitora.com/docs/api/errors/delivery_unreachable",
+         *       "request_id": null
+         *     }
+         * @example {
+         *       "code": "delivery_unconfirmed",
+         *       "message": "The whole result went out, but the storage never said that it has it. Check there first. If it is missing, take it from the job.",
+         *       "param": null,
+         *       "retryable": false,
+         *       "docs_url": "https://novitora.com/docs/api/errors/delivery_unconfirmed",
+         *       "request_id": null
+         *     }
+         * @example {
+         *       "code": "delivery_type_mismatch",
+         *       "message": "The job made several files, so its result is a ZIP, but the link or \"deliver_headers\" names another type. Take it from the job, and sign the next link for \"application/zip\".",
+         *       "param": null,
+         *       "retryable": false,
+         *       "docs_url": "https://novitora.com/docs/api/errors/delivery_type_mismatch",
+         *       "request_id": null
+         *     }
          */
         ErrorDetail: {
             /**
@@ -3063,7 +3504,7 @@ export type components = {
              *     - `job_canceled`: Somebody canceled it. (retryable: no)
              *     - `internal_error`: Our fault. (retryable: yes)
              *
-             *     Why a file can fail: `file_unreachable`, `file_access_denied`, `file_is_web_page`, `file_too_large`, `file_empty`, `upload_limit_reached`, `test_file_required` (a test key sent something that is none of our samples), `access_ended` (we stopped the app that sent the link), `internal_error` (our fault, so send it again).
+             *     Why a file can fail: `file_unreachable`, `file_access_denied`, `file_is_web_page`, `file_too_large`, `file_empty`, `upload_limit_reached`, `test_file_required` (a test key sent something that is none of our samples), `access_ended` (we stopped the app that sent the link), `internal_error` (our fault, so send it again). Why a result does not get to your own storage: `JobDelivery` has the list.
              * @example unknown_option
              */
             code: string;
@@ -3094,6 +3535,23 @@ export type components = {
         };
         /** @description What `extract-pdf-images` takes. */
         ExtractPdfImagesInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -3349,6 +3807,23 @@ export type components = {
         /** @description What `grayscale-pdf` takes. */
         GrayscalePdfInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -3429,6 +3904,8 @@ export type components = {
             data: {
                 [key: string]: unknown;
             } | null;
+            /** @description How the result got to your own storage. Null when the job was started without `deliver_to`. */
+            delivery?: components["schemas"]["JobDelivery"] | null;
             /**
              * Format: uri
              * @description The whole result in one link: the file, or a ZIP when there are several. Extra files (those with a `label`) are not in it. With your key the same is at `/v1/jobs/{id}/content`. Null when there are no files, when a part of the result has been deleted, and when the key that asks makes no links, or the key that started the job or made the pass that started it.
@@ -3464,7 +3941,7 @@ export type components = {
             input_jobs: string[];
             /** @description The files it reads, in order. The first 100, or fewer when that would make the job too long. Only an id that begins with `file_` can be read at `/v1/files/{id}`; other kinds may come. */
             inputs: components["schemas"]["FileObject"][];
-            /** @description The options you set that differ from the default. Never shown: passwords, `webhook_url`, and the words you give a tool to write into a file or to follow. */
+            /** @description The options you set that differ from the default. Never shown: passwords, `webhook_url`, `deliver_to`, `deliver_headers`, and the words you give a tool to write into a file or to follow. */
             options: {
                 [key: string]: unknown;
             };
@@ -3483,7 +3960,7 @@ export type components = {
             /** @description Yours, as you sent it. */
             reference: string | null;
             /**
-             * @description How long the tool worked on your file. A price by the minute counts this: 60 seconds or less is the first minute. Waiting, fetching, storing and our own retries are not in it.
+             * @description How long the tool worked on your file. A price by the minute counts this: 60 seconds or less is the first minute. Waiting, fetching, storing, delivering and our own retries are not in it. Null until the job ends, and it can stay null when the job was stopped before its tool was done, for example canceled.
              * @example 2.8
              */
             run_seconds: number | null;
@@ -3494,7 +3971,7 @@ export type components = {
              */
             started_at: string | null;
             /**
-             * @description It has ended when this is `succeeded`, `failed` or `canceled`; these never change. Anything else (`queued`, `running`, or a word you do not know) means: not yet.
+             * @description It has ended when this is `succeeded`, `failed` or `canceled`; these never change. Anything else (`queued`, `running`, `delivering` while the result is on its way to `deliver_to`, or a word you do not know) means: not yet.
              * @example succeeded
              */
             status: string;
@@ -3507,6 +3984,50 @@ export type components = {
             tool: string;
             /** @description It worked, but you should know this. At most 20. */
             warnings: components["schemas"]["JobWarning"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description How the result got to your own storage (`deliver_to`). */
+        JobDelivery: {
+            /**
+             * Format: int32
+             * @description How many tries there were, three at most.
+             */
+            attempt_count: number;
+            /** @description The type of what we put there: of the file, or `application/zip` when there were several. Null until the work is done. */
+            content_type: string | null;
+            /**
+             * @description Why it failed. Null otherwise. Starting the job again would cost again, so none of these is `retryable`: take the result from here with `download_url` or `GET /v1/jobs/{id}/content`.
+             *
+             *     - `delivery_link_expired`: The link had ended when the result was ready, or it had been used before: Dropbox's work once. Make a new one for each job, and let it live longer.
+             *     - `delivery_refused`: The storage said no, or the link does not lead to a public address. The message has the storage's own code, such as `SignatureDoesNotMatch`.
+             *     - `delivery_unreachable`: The storage did not take the file in three tries: no connection, no answer in time, or an answer such as 503. Or the file was not there within 6 hours.
+             *     - `delivery_unconfirmed`: The whole file went out, but no answer came back, so it may be there. Look before you send it again.
+             *     - `delivery_type_mismatch`: The job made several files, so its result is a ZIP, but the link or `deliver_headers` names another type.
+             *     - `internal_error`: The fault is ours.
+             */
+            error: components["schemas"]["ErrorDetail"] | null;
+            /**
+             * Format: date-time
+             * @description When it was delivered, or when we gave up. Null until then.
+             * @example 2027-01-22T10:00:06Z
+             */
+            finished_at: string | null;
+            /**
+             * @description The server it goes to, with its port when the link names one. The rest of the link is never shown.
+             * @example acme-results.s3.eu-central-1.amazonaws.com
+             */
+            host: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes, to compare with what you find there. Null until the work is done.
+             */
+            size: number | null;
+            /**
+             * @description `pending`: not there yet. `delivered`: your storage said that it has it. `failed`: it does not, and `error` says why; the result is here until `expires_at`. `skipped`: nothing was put there, because the job failed, was canceled or made no file, or because you canceled it, or switched off the key or sign-in that started it, while the result was on its way. Once the job has ended this never changes.
+             * @example delivered
+             */
+            status: string;
         } & {
             [key: string]: unknown;
         };
@@ -3542,8 +4063,130 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What `make-speech` puts in `data` of its job. */
+        MakeSpeechData: {
+            /**
+             * Format: int32
+             * @description How many characters were read aloud, which is what the price counts.
+             * @example 47
+             */
+            character_count: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What `make-speech` takes. */
+        MakeSpeechInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
+             */
+            expires_in?: number;
+            /**
+             * File
+             * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `txt`, `md`, `pdf`, `docx`, `epub`.
+             * @example https://novitora.com/samples/12-pages.pdf
+             */
+            file?: FileInput;
+            /**
+             * Name of the result
+             * @description A name for the result, without its ending: we put the right one on it, and a number when there are several. It never changes how the file is read (`convert` has `from_format` for that).
+             * @example invoice-1042
+             */
+            file_name?: string;
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the job and in webhooks, so a flow that begins when a job ends can skip the jobs it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description Stop, free of charge, before the job costs more than this. When the tool's starting price is higher, nothing starts.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. Not needed for one that only forbids printing or copying. Never shown again, erased when the job ends.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number, but not a person's name. Comes back in the job, in webhooks and in lists, and you can search by it.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Speed
+             * @description How fast it is read.
+             * @default 1
+             */
+            speed?: number;
+            /**
+             * Text
+             * @description The words to read, instead of a file. Not shown back in the job.
+             */
+            text?: string;
+            /**
+             * New format
+             * @description Format.
+             * @default mp3
+             * @enum {string}
+             */
+            to?: "mp3" | "wav";
+            /**
+             * Voice
+             * @description Who reads. American women: `bella`, `nicole`, `sarah`, `sky`. American men: `adam`, `michael`. British women: `emma`, `isabella`. British men: `george`, `lewis`.
+             * @default bella
+             * @enum {string}
+             */
+            voice?: "bella" | "nicole" | "sarah" | "sky" | "adam" | "michael" | "emma" | "isabella" | "george" | "lewis";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `make-thumbnail` takes. */
         MakeThumbnailInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -3602,6 +4245,23 @@ export type components = {
         };
         /** @description What `merge-pdf` takes. */
         MergePdfInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -3668,6 +4328,23 @@ export type components = {
         /** @description What `ocr-pdf` takes. */
         OcrPdfInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Deskew
              * @description Straighten crooked pages, which also makes the reading much better.
              * @default true
@@ -3682,7 +4359,7 @@ export type components = {
             /**
              * File
              * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `pdf`, `jpg`, `png`.
-             * @example https://novitora.com/samples/12-pages.pdf
+             * @example https://novitora.com/samples/scan.pdf
              */
             file: FileInput;
             /**
@@ -3803,6 +4480,23 @@ export type components = {
         /** @description What `pdf-to-one-page` takes. */
         PdfToOnePageInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -3887,6 +4581,23 @@ export type components = {
              */
             allow?: string;
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Edit password
              * Format: password
              * @description The password that lifts the limits set in `allow`. At most 127 bytes, and not the same as `open_password`: whoever opens the file with it could do everything.
@@ -3948,8 +4659,135 @@ export type components = {
              */
             webhook_url?: string;
         };
+        /** @description What `read-bank-statement` puts in `data` of its job. */
+        ReadBankStatementData: {
+            /**
+             * Format: int32
+             * @description How many pages the file has.
+             */
+            page_count: number;
+            /** @description The payments, in the order of the statement. */
+            transactions: ({
+                /** @description What was in the account after it, such as `1250.00`, without the currency. Null when the line has none. */
+                balance: string | null;
+                /** @description The day, such as `2026-03-31`, or as the statement writes it where that cannot be told. Null when the line has none. */
+                date: string | null;
+                /** @description What the statement says about it. */
+                description: string;
+                /** @description What came in, such as `1250.00`, without the currency. Null when the line has none. */
+                money_in: string | null;
+                /** @description What went out, such as `1250.00`, without the currency. Null when the line has none. */
+                money_out: string | null;
+                /** @description True when the statement's own balances or sums prove the amounts of this row. False too when it prints nothing to prove them with, such as a balance before the first row. */
+                verified: boolean;
+            } & {
+                [key: string]: unknown;
+            })[];
+            /** @description True when something here was cut because it is too long for the job. All of it is then in an extra file. */
+            truncated: boolean;
+            /**
+             * @description How well the rows fit the statement's own balances and sums. `reconciled`: nothing in it says otherwise. `partial`: most of it fits, but some rows do not or have no date, or the closing balance is another one, so have a look. `unverified`: the statement has nothing to check them with.
+             * @example reconciled
+             */
+            verification: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What `read-bank-statement` takes. */
+        ReadBankStatementInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
+             */
+            expires_in?: number;
+            /**
+             * File
+             * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `pdf`.
+             * @example https://novitora.com/samples/bank-statement.pdf
+             */
+            file: FileInput;
+            /**
+             * Name of the result
+             * @description A name for the result, without its ending: we put the right one on it, and a number when there are several. It never changes how the file is read (`convert` has `from_format` for that).
+             * @example invoice-1042
+             */
+            file_name?: string;
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the job and in webhooks, so a flow that begins when a job ends can skip the jobs it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description Stop, free of charge, before the job costs more than this. When the tool's starting price is higher, nothing starts.
+             */
+            max_credits?: number;
+            /**
+             * Password
+             * Format: password
+             * @description Opens a locked PDF. Not needed for one that only forbids printing or copying. Never shown again, erased when the job ends.
+             */
+            password?: string;
+            /**
+             * Your reference
+             * @description Your own note or number, but not a person's name. Comes back in the job, in webhooks and in lists, and you can search by it.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * New format
+             * @description Format.
+             * @default xlsx
+             * @enum {string}
+             */
+            to?: "xlsx" | "csv";
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `remove-background` takes. */
         RemoveBackgroundInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -3960,6 +4798,69 @@ export type components = {
              * File
              * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `jpg`, `png`, `webp`, `tiff`, `bmp`.
              * @example https://novitora.com/samples/photo.jpg
+             */
+            file: FileInput;
+            /**
+             * Name of the result
+             * @description A name for the result, without its ending: we put the right one on it, and a number when there are several. It never changes how the file is read (`convert` has `from_format` for that).
+             * @example invoice-1042
+             */
+            file_name?: string;
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the job and in webhooks, so a flow that begins when a job ends can skip the jobs it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description Stop, free of charge, before the job costs more than this. When the tool's starting price is higher, nothing starts.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number, but not a person's name. Comes back in the job, in webhooks and in lists, and you can search by it.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
+        /** @description What `remove-image-watermark` takes. */
+        RemoveImageWatermarkInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
+             */
+            expires_in?: number;
+            /**
+             * File
+             * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `jpg`, `png`, `webp`, `tiff`, `bmp`.
+             * @example https://novitora.com/samples/watermarked.jpg
              */
             file: FileInput;
             /**
@@ -4054,6 +4955,23 @@ export type components = {
         /** @description What `remove-metadata` takes. */
         RemoveMetadataInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -4115,6 +5033,23 @@ export type components = {
         /** @description What `remove-pdf-watermark` takes. */
         RemovePdfWatermarkInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -4123,7 +5058,7 @@ export type components = {
             /**
              * File
              * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `pdf`.
-             * @example https://novitora.com/samples/12-pages.pdf
+             * @example https://novitora.com/samples/watermarked.pdf
              */
             file: FileInput;
             /**
@@ -4166,6 +5101,23 @@ export type components = {
         };
         /** @description What `reorder-pdf-pages` takes. */
         ReorderPdfPagesInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -4225,6 +5177,23 @@ export type components = {
         /** @description What `repair-pdf` takes. */
         RepairPdfInput: {
             /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
              * Delete after (seconds)
              * Format: int32
              * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
@@ -4276,6 +5245,23 @@ export type components = {
         };
         /** @description What `rotate-pdf` takes. */
         RotatePdfInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -4350,6 +5336,23 @@ export type components = {
         };
         /** @description What `split-pdf` takes. */
         SplitPdfInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Every
              * Format: int32
@@ -4580,8 +5583,124 @@ export type components = {
         } & {
             [key: string]: unknown;
         };
+        /** @description What `transcribe` puts in `data` of its job. */
+        TranscribeData: {
+            /**
+             * @description Length of the recording.
+             * @example 20.036
+             */
+            duration_seconds: number;
+            /**
+             * @description The language it is written down in, by its code: the one you named, or the one we heard. Null when nobody speaks.
+             * @example en
+             */
+            language: string | null;
+            /** @description What is said from one pause to the next, about half a minute at most. The file `srt` has shorter pieces, and the file `data` every word. */
+            segments: ({
+                /** @description Where it ends. */
+                end_seconds: number;
+                /** @description Where it begins, counted from the start of the file. */
+                start_seconds: number;
+                /** @description What is said there. */
+                text: string;
+            } & {
+                [key: string]: unknown;
+            })[];
+            /** @description The text that was found. */
+            text: string;
+            /** @description True when something here was cut because it is too long for the job. All of it is then in an extra file. */
+            truncated: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What `transcribe` takes. */
+        TranscribeInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
+            /**
+             * Delete after (seconds)
+             * Format: int32
+             * @description Delete the job's files and data this many seconds after it ends. When left out: 24 hours. A result that another job still needs stays until that job has ended.
+             */
+            expires_in?: number;
+            /**
+             * File
+             * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `mp3`, `wav`, `m4a`, `aac`, `flac`, `ogg`, `opus`, `wma`, `aiff`, `mp4`, `mov`, `m4v`, `webm`, `mkv`, `avi`.
+             * @example https://novitora.com/samples/speech.mp3
+             */
+            file: FileInput;
+            /**
+             * Name of the result
+             * @description A name for the result, without its ending: we put the right one on it, and a number when there are several. It never changes how the file is read (`convert` has `from_format` for that).
+             * @example invoice-1042
+             */
+            file_name?: string;
+            /**
+             * Flow
+             * @description Which flow or integration of yours starts it. Comes back in the job and in webhooks, so a flow that begins when a job ends can skip the jobs it started itself.
+             * @example n8n:4711
+             */
+            flow?: string;
+            /**
+             * Language
+             * @description The language that is spoken, by its code: `en`, `de`, `pt` and 97 more. When left out we find it out by listening. Name it when the recording is very short, or begins in another language.
+             * @example en
+             */
+            language?: string;
+            /**
+             * Most credits
+             * Format: int64
+             * @description Stop, free of charge, before the job costs more than this. When the tool's starting price is higher, nothing starts.
+             */
+            max_credits?: number;
+            /**
+             * Your reference
+             * @description Your own note or number, but not a person's name. Comes back in the job, in webhooks and in lists, and you can search by it.
+             * @example order-1042
+             */
+            reference?: string;
+            /**
+             * Webhook address
+             * Format: uri
+             * @description We call this address when the job ends, whatever way it ends, with the same `WebhookEvent` as a webhook. Any public HTTPS address, called exactly as written, in the way `webhookEvent` describes under `POST /v1/webhooks`. Signed with the secret from `GET /v1/webhook-secret`. The right `run` is enough: it tells about this one job. Once the key or sign-in that started the job is switched off, or the key was changed for a new one at once, we no longer call it, and tries that still wait end. A secret inside the address works: what stands behind the server's name never appears in our logs, in the job or in its deliveries. For a server that wants a sign-in, save a webhook with `auth` instead.
+             * @example https://example.com/hooks/novitora
+             */
+            webhook_url?: string;
+        };
         /** @description What `unlock-pdf` takes. */
         UnlockPdfInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -4591,7 +5710,7 @@ export type components = {
             /**
              * File
              * @description The file. One of: a link (`https://…`), a file you sent (`file_…`), the result of another job, finished or not (`job_…`; up to 10 unfinished jobs in a row), or the bytes themselves (`data:…;base64,…`, up to 10 MB in one request). In a form upload, the file itself (up to 95 MB together). Links must start with `https://`, and a web page's pass sends none. A `job_…` stands for the job's results, without extra files that have a `label`. Where one file is wanted and the job made several, use one of their ids. Takes `pdf`.
-             * @example https://novitora.com/samples/12-pages.pdf
+             * @example https://novitora.com/samples/locked.pdf
              */
             file: FileInput;
             /**
@@ -4683,6 +5802,23 @@ export type components = {
         };
         /** @description What `upscale-image` takes. */
         UpscaleImageInput: {
+            /**
+             * Delivery headers
+             * @description Headers for the upload to `deliver_to`, at most 10, when the link was signed with some: exactly as you signed them. We send `Content-Type` with the type of the result; name it here when you signed another one, or when the link is of an older kind (with `Signature` and `Expires` in it) and was signed with one. Naming a type is also a promise: a ZIP of several files is then not put there, unless you named the type of a ZIP. What Azure needs we add ourselves. Never shown again.
+             * @example {
+             *       "x-amz-server-side-encryption": "AES256"
+             *     }
+             */
+            deliver_headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Deliver to
+             * Format: uri
+             * @description An upload link to your own storage. We put the result there before the job ends, so you do not have to fetch it. Amazon S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, Google Drive and Dropbox make such links, and so can any HTTPS server that takes a `PUT`. We never need the keys of your storage. One link takes one file: what `download_url` opens, so the file, or a ZIP when there are several. Extra files (those with a `label`) stay with the job. Let the link live as long as the job may wait and run: a day is safe, and Dropbox allows 4 hours. We try three times. When it does not work, the job still succeeds, `delivery` in the job says why, and the result is here as always. The link is never shown again: not in the job, in its events or in our logs.
+             * @example https://acme-results.s3.eu-central-1.amazonaws.com/2027/invoice.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20270122%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=20270122T100000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=0123456789abcdef
+             */
+            deliver_to?: string;
             /**
              * Delete after (seconds)
              * Format: int32
@@ -5120,7 +6256,7 @@ export type components = {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description `rate_limited`: Too many requests this minute, or so many in the same moment that this one waited 20 seconds for its turn. Wait `Retry-After` seconds. `queue_full`: As many jobs are waiting as the account allows. `unpaid_limit_reached`: Too much free work today: failed and canceled jobs (`unpaid_minutes_left` in the account is then 0), more than 500 jobs (20 AI pictures) with test keys, or, for a team that has never bought credits, more upscaled pictures than all such teams together may make in a day. `Retry-After` counts to midnight UTC here, so look at the `code` before you wait. `download_limit_reached`: The account's files, or this one file, were downloaded as much as one day allows: 200 GB by link, 20 GB of them for one file, and 50 GB with your key; a tenth of each for a team that has never bought credits, and 20 GB to one internet address for all such teams together. The message says which amount is used up. `downloaded_bytes_per_day` in the account has your number. `Retry-After` counts to midnight UTC here too. `upload_limit_reached`: As much came in as one day allows: 200 GB, files you sent and links we fetched together, or 20 GB for a team that has never bought credits, and from one internet address for all such teams together. The message says which amount is used up. `uploaded_bytes_per_day` in the account has your number. A job whose files are here already still starts and runs; one whose link we have not fetched yet fails free, with this same code. `Retry-After` counts to midnight UTC here too. */
+        /** @description `rate_limited`: Too many requests this minute, or so many in the same moment that this one waited 20 seconds for its turn. Wait `Retry-After` seconds. `queue_full`: As many jobs are waiting as the account allows. `unpaid_limit_reached`: Too much free work today: failed and canceled jobs (`unpaid_minutes_left` in the account is then 0), more than 500 jobs (20 AI pictures) with test keys, or, for a team that has never bought credits, more upscaled pictures than all such teams together may make in a day. `Retry-After` counts to midnight UTC here, so look at the `code` before you wait. `download_limit_reached`: The account's files, or this one file, were downloaded as much as one day allows: 200 GB by link, 20 GB of them for one file, and 50 GB with your key, what we put into your own storage included; a tenth of each for a team that has never bought credits, and 20 GB to one internet address for all such teams together. The message says which amount is used up. When it is the one for your key, a start with `deliver_to` is refused too, while a job we accepted before is still delivered. `downloaded_bytes_per_day` in the account has your number. `Retry-After` counts to midnight UTC here too. `upload_limit_reached`: As much came in as one day allows: 200 GB, files you sent and links we fetched together, or 20 GB for a team that has never bought credits, and from one internet address for all such teams together. The message says which amount is used up. `uploaded_bytes_per_day` in the account has your number. A job whose files are here already still starts and runs; one whose link we have not fetched yet fails free, with this same code. `Retry-After` counts to midnight UTC here too. */
         E429: {
             headers: {
                 /** @description Quote this when you write to us. */
@@ -5174,7 +6310,7 @@ export type components = {
         };
     };
     parameters: {
-        /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+        /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
         IdempotencyKey: string;
         /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
         Prefer: string;
@@ -6128,7 +7264,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6185,7 +7321,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6242,7 +7378,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6299,7 +7435,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6356,7 +7492,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6406,6 +7542,63 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    colorizeImage: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the job ends, or this many seconds pass. You get the same job either way, so look at `status`. Ask for less than your own platform waits: 25 fits one that gives up after 30. We may answer sooner when we are busy: `Retry-After` always says when to ask again. A repeat with the same `Idempotency-Key` waits too. */
+                wait?: components["parameters"]["Wait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
+                Prefer?: components["parameters"]["Prefer"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColorizeImageInput"];
+            };
+        };
+        responses: {
+            /** @description The job, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The job's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the job has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            202: components["responses"]["Accepted"];
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     compressImage: {
         parameters: {
             query?: {
@@ -6413,7 +7606,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6470,7 +7663,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6527,7 +7720,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6584,7 +7777,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6641,7 +7834,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6698,7 +7891,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6755,7 +7948,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6812,7 +8005,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6869,7 +8062,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6926,7 +8119,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -6983,7 +8176,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7040,7 +8233,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7090,6 +8283,63 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    makeSpeech: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the job ends, or this many seconds pass. You get the same job either way, so look at `status`. Ask for less than your own platform waits: 25 fits one that gives up after 30. We may answer sooner when we are busy: `Retry-After` always says when to ask again. A repeat with the same `Idempotency-Key` waits too. */
+                wait?: components["parameters"]["Wait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
+                Prefer?: components["parameters"]["Prefer"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeSpeechInput"];
+            };
+        };
+        responses: {
+            /** @description The job, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The job's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the job has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            202: components["responses"]["Accepted"];
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     makeThumbnail: {
         parameters: {
             query?: {
@@ -7097,7 +8347,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7154,7 +8404,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7211,7 +8461,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7268,7 +8518,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7325,7 +8575,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7375,6 +8625,63 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    readBankStatement: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the job ends, or this many seconds pass. You get the same job either way, so look at `status`. Ask for less than your own platform waits: 25 fits one that gives up after 30. We may answer sooner when we are busy: `Retry-After` always says when to ask again. A repeat with the same `Idempotency-Key` waits too. */
+                wait?: components["parameters"]["Wait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
+                Prefer?: components["parameters"]["Prefer"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadBankStatementInput"];
+            };
+        };
+        responses: {
+            /** @description The job, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The job's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the job has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            202: components["responses"]["Accepted"];
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     removeBackground: {
         parameters: {
             query?: {
@@ -7382,7 +8689,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7432,6 +8739,63 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    removeImageWatermark: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the job ends, or this many seconds pass. You get the same job either way, so look at `status`. Ask for less than your own platform waits: 25 fits one that gives up after 30. We may answer sooner when we are busy: `Retry-After` always says when to ask again. A repeat with the same `Idempotency-Key` waits too. */
+                wait?: components["parameters"]["Wait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
+                Prefer?: components["parameters"]["Prefer"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveImageWatermarkInput"];
+            };
+        };
+        responses: {
+            /** @description The job, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The job's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the job has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            202: components["responses"]["Accepted"];
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     removeMetadata: {
         parameters: {
             query?: {
@@ -7439,7 +8803,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7496,7 +8860,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7553,7 +8917,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7610,7 +8974,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7667,7 +9031,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7724,7 +9088,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7774,6 +9138,63 @@ export interface operations {
             503: components["responses"]["E503"];
         };
     };
+    transcribe: {
+        parameters: {
+            query?: {
+                /** @description Hold the answer until the job ends, or this many seconds pass. You get the same job either way, so look at `status`. Ask for less than your own platform waits: 25 fits one that gives up after 30. We may answer sooner when we are busy: `Retry-After` always says when to ask again. A repeat with the same `Idempotency-Key` waits too. */
+                wait?: components["parameters"]["Wait"];
+            };
+            header?: {
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
+                Prefer?: components["parameters"]["Prefer"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscribeInput"];
+            };
+        };
+        responses: {
+            /** @description The job, in any state. */
+            201: {
+                headers: {
+                    /** @description Only when this tool, or a conversion or value you asked for, is going to end: since when that is so, written `@1893456000` in Unix seconds (RFC 9745). */
+                    Deprecation?: string;
+                    /** @description `true` when this was made by an earlier, same request. */
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description The job's address. A full address. */
+                    Location?: string;
+                    /** @description Quote this when you write to us. */
+                    "Request-Id"?: string;
+                    /** @description Only while the job has not ended: seconds until a good moment to ask again. */
+                    "Retry-After"?: number;
+                    /** @description Only then: when it stops, as an HTTP date (RFC 8594). For a whole tool the same day as `ends_at` in `GET /v1/tools/{tool}`. */
+                    Sunset?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            202: components["responses"]["Accepted"];
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            402: components["responses"]["E402"];
+            403: components["responses"]["E403"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            422: components["responses"]["E422"];
+            429: components["responses"]["E429"];
+            500: components["responses"]["E500"];
+            503: components["responses"]["E503"];
+        };
+    };
     unlockPdf: {
         parameters: {
             query?: {
@@ -7781,7 +9202,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];
@@ -7838,7 +9259,7 @@ export interface operations {
                 wait?: components["parameters"]["Wait"];
             };
             header?: {
-                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
+                /** @description Any text of yours that names this piece of work, up to 255 plain characters (ASCII). An empty one is no key; a longer one, or other characters, answers 422 `invalid_option`. The same request again returns the same job instead of a second one, even when both arrive at the same moment. We remember the key until the job's files are deleted, and never less than 24 hours after the start. (After a short `expires_in` the same request still gives the same job, with its files `deleted`, and costs nothing again.) To do the same work again on purpose, take a new key. Later the same request is a new job that costs again: for work that may be repeated days after, send a `reference` too and look first with `GET /v1/jobs?reference=…`. After a job that failed the key is free again. A canceled job stays canceled: the same request gives it back and does not start it anew. When the job has been deleted, every request with its key answers 409 `already_deleted` for 24 hours, so a late repeat never does the work twice. An error answer is not remembered: after a `429`, a `5xx` or a lost connection, send the same request with the same key. We look the key up before credits, caps, the queue and the limits of a day, so a repeat is never refused for those. A different request with the same key is refused. The same means: the same files and fields. An option left out, `null`, empty or at its default value is the same thing, and `wait` and `Prefer` do not count. Of a file in a form or in JSON the bytes and the name count, not the type; a link is the same link even when the file behind it has changed. In a signed link the signature and its times may differ, but only where the whole set stands there: everything that starts with `X-Amz-` when `X-Amz-Signature` is there, and with `X-Goog-` when `X-Goog-Signature` is; `Signature`, `Expires`, `Policy`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `GoogleAccessId` and `Key-Pair-Id` when there is a `Signature`, an `Expires` or `Policy`, and one of the three ids; `sig`, `se`, `st`, `ske` and `skt` when `sig`, `se` and `sv` are there (Azure); `ex`, `is` and `hm` when all three are (Discord). Everything else behind the `?` counts. A different `webhook_url` is added to the first, and each is called, up to 10 for one job. In `deliver_to` the place counts, not the signature, as in every link; of an upload session of Google that is what stands before the `?` and the file's `name`. A Dropbox link names no place, so it is not compared. The newest link is the one we use, as long as the file is not there yet. Counted for each address of the API on its own, so one text may be used for the upload, for the start and for another tool; and for each API key, app sign-in or pass on its own. Sending the file first? Give the upload a key too, or a repeated upload is a new file, and the start after it a different request. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description `respond-async`: do not wait, and answer 202 with the address to ask next in `Location` (`/v1/jobs/{id}/result`), for platforms that wait by HTTP code. It goes before `wait`. Anything else in it is ignored. */
                 Prefer?: components["parameters"]["Prefer"];

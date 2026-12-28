@@ -112,22 +112,22 @@ export class Webhooks {
     return this.#client.json<Schemas["Webhook"]>({ method: "POST", path: "/v1/webhooks", json: input, takesKey: true }, options);
   }
 
-  /** List them */
+  /** List webhooks */
   list(query: Query<"listWebhooks"> = {}, options: RequestOptions = {}): Pages<Schemas["Webhook"]> {
     return new Pages<Schemas["Webhook"]>(this.#client, { method: "GET", path: "/v1/webhooks", query }, options);
   }
 
-  /** Read one */
+  /** Read a webhook */
   get(id: string, options: RequestOptions = {}): Promise<Schemas["Webhook"]> {
     return this.#client.json<Schemas["Webhook"]>({ method: "GET", path: `/v1/webhooks/${segment(id)}` }, options);
   }
 
-  /** Change one */
+  /** Change a webhook */
   update(id: string, input: Partial<Schemas["WebhookUpdate"]>, options: RequestOptions = {}): Promise<Schemas["Webhook"]> {
     return this.#client.json<Schemas["Webhook"]>({ method: "PATCH", path: `/v1/webhooks/${segment(id)}`, json: input }, options);
   }
 
-  /** Remove one */
+  /** Remove a webhook */
   delete(id: string, options: RequestOptions = {}): Promise<void> {
     return this.#client.json<void>({ method: "DELETE", path: `/v1/webhooks/${segment(id)}` }, options);
   }
@@ -159,12 +159,12 @@ export class Deliveries {
     return new Pages<Schemas["Delivery"]>(this.#client, { method: "GET", path: "/v1/deliveries", query }, options);
   }
 
-  /** Read one */
+  /** Read a delivery */
   get(id: string, options: RequestOptions = {}): Promise<Schemas["Delivery"]> {
     return this.#client.json<Schemas["Delivery"]>({ method: "GET", path: `/v1/deliveries/${segment(id)}` }, options);
   }
 
-  /** Send it again */
+  /** Send a delivery again */
   resend(id: string, options: RequestOptions = {}): Promise<Schemas["Delivery"]> {
     return this.#client.json<Schemas["Delivery"]>({ method: "POST", path: `/v1/deliveries/${segment(id)}/resend`, repeat: "refused" }, options);
   }
