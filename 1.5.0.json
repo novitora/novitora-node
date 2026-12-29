@@ -1,0 +1,15 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.5.0",
+  "commit": "f7aeeb64a50fff2e90ebfac0ae92c0cd9daa626f",
+  "files": {
+    "novitora-sdk-1.5.0.tgz": "sha512-AM6hy9D2dGczub1SqZJCRN8ysMV06YloGEs1cktBlvXhk5ez11ZiKM7wf4BfEobICFLckZJ84aoSf0FrWlUgzw=="
+  },
+  "pull_requests": {
+    "14": "five AI tools, and results into your own storage"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T20:05:40Z",
+  "key": "novitora-2026-1"
+}
