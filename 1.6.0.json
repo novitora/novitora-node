@@ -1,0 +1,18 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.6.0",
+  "commit": "2cce91198b8a054d25342c3d18bfc82ff2bd6a9d",
+  "files": {
+    "novitora-sdk-1.6.0.tgz": "sha512-92IyC9piwjQAiY7zERB2G9TSlauOgH2AjqLsObhyg+N1KWgpvfu8fhMAhz3uKDsD6g9beqw8yAC3RbbEmdSi8A=="
+  },
+  "pull_requests": {
+    "15": "the check for macOS runs on an Intel Mac",
+    "16": "your team's own fonts"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/ci.yml"
+  ],
+  "signed_at": "2026-12-29T20:05:45Z",
+  "key": "novitora-2026-1"
+}
