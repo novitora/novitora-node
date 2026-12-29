@@ -1,0 +1,19 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.2.0",
+  "commit": "14835b847402d19677607d29090e7fe27028ff2c",
+  "files": {
+    "novitora-sdk-1.2.0.tgz": "sha512-XBMs1LjIpma+XCHEhQxokXcGR9e5kzqYtoi+J7Th/lLqmbqC8SHpew8SHdMGIxx4jVDJUfQg2Z9kqLwENocFiA=="
+  },
+  "pull_requests": {},
+  "other_commits": {
+    "dd27e0a": "newer copy of the API's document",
+    "0a33e71": "a test no longer depends on timing",
+    "9bf5c1f": "every refusal says its limit and when to try again",
+    "14835b8": "one sentence in the README is clearer"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T20:05:14Z",
+  "key": "novitora-2026-1"
+}
