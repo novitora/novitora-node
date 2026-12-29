@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.2",
+  "commit": "b60d74c790ee54de80d56e29a31d968a56fe7858",
+  "files": {
+    "novitora-sdk-1.7.2.tgz": "sha512-rexozFgu4hP/14aGl+N40otrnL+MjpChqqd+A5Y5Mszb9wPvcQLyDJ1Q/33N78oY4yWVa712Vo30VuthVDxkkw=="
+  },
+  "pull_requests": {
+    "21": "a ZIP that was cut on its way is never saved as whole"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:21:47Z",
+  "key": "novitora-2026-1"
+}
