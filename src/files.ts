@@ -4,6 +4,7 @@
 import { oneLine } from "./clean.js";
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
+import { endsAs } from "./last-calls.js";
 import { jsonOf, type RequestOptions, segment, type Transport, uploadKey } from "./transport.js";
 
 type FileObject = components["schemas"]["FileObject"];
@@ -218,20 +219,28 @@ export const sendFile = async (
   options: RequestOptions,
   patient = false,
 ): Promise<FileObject> => {
-  const { blob, name } = file;
   const own: RequestOptions = { ...options, idempotencyKey: key };
-  if (blob.size <= ONE_REQUEST) {
+  if (file.blob.size <= ONE_REQUEST) {
     const body = await formOf([["file", file]]);
     const headers = { "content-type": body.type };
-    const call = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient };
-    return limit(() => client.json<FileObject>(call, own), options.signal);
+    const call = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient, isStep: true };
+    return limit(() => client.calls.follow("upload", () => client.json<FileObject>(call, own)), options.signal);
   }
 
-  const ask = () =>
-    client.json<FileObject>(
-      { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true, patient },
-      own,
-    );
+  return client.calls.follow("upload", () => sendParts(client, file, limit, own, patient));
+};
+
+/** Sends a big file in parts, straight to where it is stored. */
+const sendParts = async (
+  client: Transport,
+  { blob, name }: OpenedFile,
+  limit: Limiter,
+  own: RequestOptions,
+  patient: boolean,
+): Promise<FileObject> => {
+  const { idempotencyKey: _, ...options } = own;
+  const start = { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true };
+  const ask = () => client.json<FileObject>({ ...start, patient, isStep: true }, own);
   let uploaded = await ask();
   // The addresses work for about an hour. On a slow line they can end before the last part went: then ask for new ones.
   for (let round = 1; uploaded.upload; round++) {
@@ -247,7 +256,15 @@ export const sendFile = async (
           if (expired) return;
           // Taken only now, when it is its turn: a piece can be in memory.
           const body = await blob.slice(part.offset, part.offset + part.size);
-          const call = { method: "PUT", path: client.link(part.url), body, headers, auth: false, patient };
+          const call = {
+            method: "PUT",
+            path: client.link(part.url),
+            body,
+            headers,
+            auth: false,
+            patient,
+            isStep: true,
+          };
           try {
             await client.json(call, { ...options, signal });
           } catch (error) {
@@ -265,10 +282,15 @@ export const sendFile = async (
       }),
     );
     if (failure !== undefined && !expired) throw failure;
-    if (!expired)
-      return client.json<FileObject>({ method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient }, options);
+    if (!expired) {
+      const look = { method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient, isStep: true };
+      return client.json<FileObject>(look, options);
+    }
     if (round >= 5)
-      throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
+      throw endsAs(
+        "late",
+        new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow."),
+      );
     uploaded = await ask();
   }
   return uploaded;
