@@ -1,4 +1,5 @@
 {
+  "repository": "novitora-node",
   "package": "@novitora/sdk",
   "version": "1.6.1",
   "commit": "fdc0b7f4978cc1af063e99f92daaa2b3159db4ae",
@@ -10,6 +11,6 @@
   },
   "new_packages": [],
   "changed_workflows": [],
-  "signed_at": "2026-12-29T20:05:50Z",
+  "signed_at": "2026-12-29T21:13:44Z",
   "key": "novitora-2026-1"
 }
