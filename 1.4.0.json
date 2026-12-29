@@ -1,0 +1,20 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.4.0",
+  "commit": "0abed4416d423cd17b156c8a2fbfb67f020972ab",
+  "files": {
+    "novitora-sdk-1.4.0.tgz": "sha512-aNuxwFJADascnr2i+gjvrH1YZljAoxk/93AXvTbLa7aIeczR3Q69LF6ehik+Kzwvojdieg9phvnGLWj2RSXQzg=="
+  },
+  "pull_requests": {
+    "11": "questions go to the help page of the API",
+    "12": "the README says that the beta preview has ended",
+    "13": "every tool of the API, and no job is started twice after a broken connection"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml"
+  ],
+  "signed_at": "2026-12-29T20:05:35Z",
+  "key": "novitora-2026-1"
+}
