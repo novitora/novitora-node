@@ -493,11 +493,18 @@ describe("a stop by the caller", () => {
 });
 
 describe("what an answer is", () => {
-  it.each(["null", "[]", '"text"', "5", "", "<html>"])("%j is none of the API", async (body) => {
+  it.each([
+    ["null", "null"],
+    ["[]", "JSON that cannot be used"],
+    ['"text"', '"text"'],
+    ["5", "5"],
+    ["", "nothing"],
+    ["<html>", "a page without words"],
+  ])("%j is none of the API", async (body, words) => {
     const { fetch } = answers(new Response(body));
     const error = await caught(client(fetch).json(get(), { retries: false }));
     expect(error).toBeInstanceOf(APIConnectionError);
-    expect(error.message).toContain(body || "nothing");
+    expect(error.message).toContain(words);
   });
   it("204 after a DELETE is nothing", async () => {
     const call = { ...get(), method: "DELETE" };
@@ -610,7 +617,8 @@ describe("errors", () => {
 
   it.each([
     ["a text", ": a text"],
-    ["x".repeat(300), `: ${"x".repeat(200)}`],
+    ["ab ".repeat(100), `: ${"ab ".repeat(67).slice(0, 200)}`],
+    ["x".repeat(300), ": …"], // it could be a secret
     ["", ""],
     [undefined, ""],
     [null, ""],

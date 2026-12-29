@@ -3,7 +3,7 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { retryAfterSeconds } from "../src/errors.js";
+import { quoted, retryAfterSeconds } from "../src/errors.js";
 import {
   APIConnectionError,
   APIError,
@@ -428,6 +428,37 @@ it("a web page that comes instead of the API's answer is no answer", async () =>
     expect(error.message).toContain("Sign in to the Wi-Fi");
   }
   expect(seen).toHaveLength(12);
+});
+
+it.each([
+  [
+    "a page",
+    `<html><script>go("/x?token=hidden")</script><a href=/dl/hidden>Sign in</a> to the Wi-Fi at https://hidden.test/a or /files/hidden?x=1</html>`,
+  ],
+  ["a tag with a > in it", '<a title="A > B" href=/dl/hidden>Sign in</a>'],
+  ["quoted words", 'Go to "/dl/hidden", (/dl/hidden) or ./dl/hidden with the code hidden_0123456789_0123456789'],
+  ["broken JSON", '{"object":"webhook","secret":"hidden'],
+  ["a list", ' ["hidden"]'],
+  ["an error of somebody else", '{"error":{"message":"Sign in","code":"sign_in"}}'],
+])("an error shows no link and no secret of %s that came as the answer", async (what, body) => {
+  for (const status of body.includes('"error"') ? [302, 500] : [200, 302, 500]) {
+    const { novitora } = await setup((_, response) =>
+      response.writeHead(status, { location: "https://hidden.test/a?b=c" }).end(body),
+    );
+    const error = await novitora.account.get().then(null, (e) => e);
+    expect(error).toBeInstanceOf(NovitoraError);
+    expect(inspect(error)).not.toContain("hidden");
+    if (what === "a page") expect(error.message).toContain("Sign in to the Wi-Fi at");
+    if (status !== 200) expect(error.headers.get("location")).toContain("hidden");
+    if (status !== 200 && body.includes("hidden")) expect(String(error.body)).toContain("hidden"); // for a program that asks for it
+    await close?.();
+  }
+});
+
+it("a strange answer keeps nobody busy", () => {
+  const began = performance.now();
+  for (const one of ["?", "<", "<script", "=", "a", " "]) quoted(one.repeat(1_000_000));
+  expect(performance.now() - began).toBeLessThan(1_000);
 });
 
 it("only what has nothing to say may answer without a body", async () => {

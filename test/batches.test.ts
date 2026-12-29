@@ -5,7 +5,16 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { APIConnectionError, type Batch, fromPath, hasEnded, Novitora, RateLimitError, save } from "../src/node.js";
+import {
+  APIConnectionError,
+  APIError,
+  type Batch,
+  fromPath,
+  hasEnded,
+  Novitora,
+  RateLimitError,
+  save,
+} from "../src/node.js";
 import { type Answer, batch, etagOf, failure, json, type Seen, serve } from "./server.js";
 
 let folder: string;
@@ -137,7 +146,13 @@ it("a full minute is waited out, however often the API says so, but not a full d
   await expect(novitora.batches.start("convert", { files, to: "pdf" })).rejects.toMatchObject({ retryAfter: 3600 });
   expect(refused).toBe(1);
 
-  // Five minutes at most: then the caller hears of it.
+  // Five minutes at most, with the bit by chance: then the caller hears of it.
+  refused = 0;
+  pause = "299";
+  const chance = vi.spyOn(Math, "random").mockReturnValue(0.5);
+  await expect(novitora.batches.start("convert", { files, to: "pdf" })).rejects.toBeInstanceOf(RateLimitError);
+  chance.mockRestore();
+  expect(refused).toBe(1);
   refused = 0;
   pause = "1";
   const clock = performance.now.bind(performance);
@@ -145,6 +160,36 @@ it("a full minute is waited out, however often the API says so, but not a full d
   await expect(novitora.batches.start("convert", { files, to: "pdf" })).rejects.toBeInstanceOf(RateLimitError);
   later.mockRestore();
   expect(refused).toBe(1);
+});
+
+it("every call of a batch waits longer than a minute when the API says so, also each of a big file", async () => {
+  const shortened = globalThis.setTimeout;
+  vi.stubGlobal("setTimeout", ((run: () => void, ms = 0) =>
+    shortened(run, ms >= 90_000 && ms < 100_000 ? 1 : ms)) as typeof setTimeout);
+  const refused = new Map<string, number>();
+  const { novitora, url } = await setup((request, response, count) => {
+    const call = `${request.method} ${request.path}`;
+    refused.set(call, (refused.get(call) ?? 0) + 1);
+    if ((refused.get(call) as number) <= 3)
+      return json(response, 429, failure("rate_limited", true), { "retry-after": "90" });
+    if (request.method === "PUT") return response.writeHead(200).end();
+    if (request.path !== "/v1/files/start-upload") return takes(request, response, count);
+    const parts = [{ number: 1, offset: 0, size: 5, url: `${url}/part`, received: false }];
+    return json(response, 200, { id: "file_big", upload: { method: "PUT", headers: {}, parts, expires_at: "" } });
+  });
+  await novitora.batches.start("convert", { files: [new Blob([Buffer.alloc(21 * 1024 * 1024)])], to: "pdf" });
+  expect(Object.fromEntries(refused)).toEqual({
+    "POST /v1/files/start-upload": 4,
+    "PUT /part": 4,
+    "GET /v1/files/file_big": 4,
+    "POST /v1/batches/convert": 4,
+  });
+});
+
+it("a batch waits no hour for something that is broken", async () => {
+  const { novitora, seen } = await setup((_, response) => response.writeHead(502, { "retry-after": "3600" }).end());
+  await expect(novitora.batches.start("convert", { files: ["file_1"], to: "pdf" })).rejects.toBeInstanceOf(APIError);
+  expect(seen).toHaveLength(1);
 });
 
 it("a file that the API refuses is named, stops the others and starts nothing", async () => {

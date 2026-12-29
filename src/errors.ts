@@ -51,6 +51,20 @@ Object.defineProperty(NovitoraError, Symbol.hasInstance, {
   },
 });
 
+/**
+ * How an answer begins that is none of the API's, for the text of an error. A page can hold a link that opens a file
+ * without a key, and broken JSON the secret of a webhook. An error ends up in a log, so it repeats neither.
+ */
+export const quoted = (text: string): string => {
+  if (/^\s*[[{]/.test(text)) return "JSON that cannot be used";
+  const words = text
+    .slice(0, 5000)
+    .replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)|<[^>]*(>|$)/gi, " ")
+    .split(/\s+/)
+    .map((word) => (/[/=]|[\w-]{25}/.test(word) ? "…" : word));
+  return words.join(" ").trim().slice(0, 200) || (text ? "a page without words" : "nothing");
+};
+
 /** The API answered with an error status, or with a redirect, which is never followed. */
 export class APIError extends NovitoraError {
   /** @internal */
@@ -77,12 +91,14 @@ export class APIError extends NovitoraError {
   constructor(status: number, body: unknown, headers: Headers) {
     const detail = detailOf(body);
     super(
-      detail?.message ??
-        `The API answered ${status}${typeof body === "string" && body ? `: ${body.slice(0, 200)}` : ""}`,
+      detail?.message ?? `The API answered ${status}${typeof body === "string" && body ? `: ${quoted(body)}` : ""}`,
     );
     this.status = status;
     this.body = body;
     this.headers = headers;
+    // Not in a log of the error: a redirect names its target there, and who knows what a strange answer holds?
+    Object.defineProperty(this, "headers", { enumerable: false });
+    if (!detail) Object.defineProperty(this, "body", { enumerable: false });
     this.code = detail?.code;
     this.param = detail?.param ?? undefined;
     this.retryable = detail?.retryable ?? (didNothing(status) || isBroken(status));

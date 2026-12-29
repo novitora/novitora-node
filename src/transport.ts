@@ -9,6 +9,7 @@ import {
   didNothing,
   isBroken,
   NovitoraError,
+  quoted,
   retryAfterSeconds,
 } from "./errors.js";
 import { checkNames } from "./options.js";
@@ -139,13 +140,18 @@ export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
     signal?.addEventListener("abort", stop, { once: true });
   });
 
-/** Milliseconds until the next try, or undefined when the caller has to decide. `tried` counts from 1. */
-export const pauseBefore = (tried: number, headers?: Headers): number | undefined => {
+/**
+ * Milliseconds until the next try, or undefined when the caller has to decide. `tried` counts from 1. Whoever is patient
+ * looks at the whole time instead of at one pause.
+ */
+export const pauseBefore = (tried: number, headers?: Headers, patient = false): number | undefined => {
   const asked = headers ? retryAfterSeconds(headers) : undefined;
   if (asked !== undefined) {
     const least = Math.max(1, asked); // "at once" would only make a storm of tries
     // A bit more by chance, never less: many callers told the same second must not all come back in it.
-    return asked > LONGEST_PAUSE_SECONDS ? undefined : least * 1000 + Math.random() * Math.max(250, least * 100);
+    return asked > LONGEST_PAUSE_SECONDS && !patient
+      ? undefined
+      : least * 1000 + Math.random() * Math.max(250, least * 100);
   }
   const usual = PAUSES_SECONDS[Math.min(tried, PAUSES_SECONDS.length) - 1] as number;
   return usual * 1000 * (0.75 + Math.random() * 0.5);
@@ -323,11 +329,14 @@ export class Transport {
         if (response.status === 404 && call.method === "DELETE" && mayBeDone) return undefined as T;
         mayBeDone ||= isBroken(response.status);
         const isRefused = didNothing(response.status);
-        const wait = retryAfterSeconds(response.headers);
-        if (isRefused && call.patient && tries > 1 && wait !== undefined)
-          tried = performance.now() - began + wait * 1000 < PATIENCE_MS ? tried - 1 : tries;
         const again = isRefused || (isBroken(response.status) && always);
-        if (tried < tries && again) pause = pauseBefore(tried, response.headers);
+        if (isRefused && call.patient && tries > 1 && retryAfterSeconds(response.headers) !== undefined) {
+          const next = pauseBefore(tried, response.headers, true) as number;
+          if (performance.now() - began + next < PATIENCE_MS) {
+            pause = next;
+            tried--; // it counts as no try
+          }
+        } else if (tried < tries && again) pause = pauseBefore(tried, response.headers);
         if (pause === undefined) throw APIError.from(response.status, answer, response.headers);
       } catch (cause) {
         if (options.signal?.aborted) throw new AbortError();
@@ -407,7 +416,7 @@ export const readObject = async (response: Response, mayBeEmpty = false): Promis
     // Said below.
   }
   if (typeof answer === "object" && answer !== null && !Array.isArray(answer)) return answer;
-  throw new Error(`this came instead of the API's answer: ${text.slice(0, 200) || "nothing"}`);
+  throw new Error(`this came instead of the API's answer: ${quoted(text)}`);
 };
 
 /** What to look at, for the faults that are not on our side. */
