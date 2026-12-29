@@ -1,0 +1,17 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.1",
+  "commit": "b40e771261b843dca906a44ebda211fa830d6e59",
+  "files": {
+    "novitora-sdk-1.7.1.tgz": "sha512-cK86PtSJRWDUP6sWQ34JyUqXL/hyDhON8X8UVEUyrY+UCyRlV8I7fva2xNbD9oA0+CdrvDwWMU7hS3pZxygudQ=="
+  },
+  "pull_requests": {
+    "19": "tests that notice small breaks in what sends, waits, saves and checks",
+    "20": "repairs for bad networks and many files, and clearer errors"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:05:22Z",
+  "key": "novitora-2026-1"
+}
