@@ -1,0 +1,18 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.0.3",
+  "commit": "2983e774bf9ad04d03d09d035b63305cff44ebb9",
+  "files": {
+    "novitora-sdk-1.0.3.tgz": "sha512-GmYSgFDKbsWlFEIsPerqD9TVhvWkYzVLARgvyzhP5Jcz2ptH9/Or3Nwf2L1E1+gdTBteVIpc8RfU2gNWeLnVEw=="
+  },
+  "pull_requests": {},
+  "other_commits": {
+    "2983e77": "the steps of the publish job share one setting"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/release.yml"
+  ],
+  "signed_at": "2026-12-29T20:05:00Z",
+  "key": "novitora-2026-1"
+}
