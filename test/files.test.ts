@@ -5,9 +5,19 @@ import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from "node
 import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inspect } from "node:util";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AbortError, APIConnectionError, type Download, fromPath, Novitora, NovitoraError, save } from "../src/node.js";
+import {
+  AbortError,
+  APIConnectionError,
+  APIError,
+  type Download,
+  fromPath,
+  Novitora,
+  NovitoraError,
+  save,
+} from "../src/node.js";
 import { type Answer, etagOf, failure, job, json, serve } from "./server.js";
 
 const MB = 1024 * 1024;
@@ -598,6 +608,48 @@ it("saves under a name as long as a disk allows", async () => {
   );
   await save(novitora.download("job_1"), join(folder, name));
   expect(await readdir(folder)).toEqual([name]);
+});
+
+it("a download that fails names its job or batch, so nobody pays for the work again, and shows no link", async () => {
+  const { novitora, url } = await setup((request, response) => {
+    if (request.path === "/v1/jobs/job_1") return json(response, 200, several);
+    if (request.path === "/gone") return json(response, 410, failure("link_expired"));
+    if (request.path.startsWith("/v1/")) return json(response, 500, failure("internal_error"));
+    response.writeHead(200, { "content-length": "1000" }).write("x");
+    return setTimeout(() => response.destroy(), 5);
+  });
+  const several = job("succeeded", { output_count: 2, download_url: `${url}/hidden` });
+  const gone = { ...several, download_url: `${url}/gone` };
+  const batch = { id: "batch_1", object: "batch", status: "finished", counts: {}, download_url: `${url}/hidden` };
+  for (const [source, kind] of [
+    [several, "job"],
+    ["job_1", "job"],
+    ["job_unread", "job"],
+    ["batch_unread", "batch"],
+    [gone, "job"],
+    [batch, "batch"],
+  ] as const) {
+    const error = await save(novitora.download(source as never), `${folder}/`).then(null, (e) => e);
+    expect(error).toBeInstanceOf(NovitoraError);
+    expect(error[kind].id).toBe(typeof source === "string" ? source : `${kind}_1`);
+    expect(inspect(error)).not.toContain("hidden");
+  }
+  await expect(novitora.wait("job_unread", { maxWait: 1 })).rejects.toMatchObject({ job: { id: "job_unread" } });
+});
+
+it("goes on with a job of which only the id is known, as an error may name it", async () => {
+  const { novitora, url } = await setup((request, response) => {
+    if (request.path === "/d") return response.end("pdf");
+    if (request.path === "/v1/jobs/job_1")
+      return json(response, 200, job("succeeded", { output_count: 1, download_url: `${url}/d` }));
+    return json(response, 500, failure("internal_error"));
+  });
+  const unread = { id: "job_1" } as never;
+  await save(novitora.download(unread), join(folder, "a.pdf"));
+  expect(await readdir(folder)).toEqual(["a.pdf"]);
+  expect((await novitora.wait(unread, { maxWait: 0 })).status).toBe("succeeded");
+  for (const maxWait of [0, 1])
+    await expect(novitora.batches.wait({ id: "batch_1" } as never, { maxWait })).rejects.toBeInstanceOf(APIError);
 });
 
 it("an answer without a body is not saved as an empty result", async () => {

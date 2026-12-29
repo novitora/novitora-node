@@ -77,18 +77,23 @@ interface Place {
 }
 
 /** Where the bytes are: the link, or the API itself when there is none. */
-const placeOf = async (client: Transport, source: DownloadSource, options: RequestOptions): Promise<Place> => {
+const placeOf = async (
+  client: Transport,
+  source: DownloadSource,
+  options: RequestOptions,
+  origin: Origin,
+): Promise<Place> => {
   if (typeof source !== "string" && typeof source?.id !== "string")
     throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
-  let thing: Exclude<DownloadSource, string>;
-  if (typeof source !== "string") thing = source;
-  else if (source.startsWith("job_")) {
-    thing = await client.json<Schemas["Job"]>({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
-  } else if (source.startsWith("batch_")) {
-    thing = await client.json<Schemas["Batch"]>({ method: "GET", path: `/v1/batches/${segment(source)}` }, options);
-  } else
-    thing = await client.json<Schemas["FileObject"]>({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
+  const id = typeof source === "string" ? source : source.id;
+  const kind = id.startsWith("job_") ? "jobs" : id.startsWith("batch_") ? "batches" : "files";
+  // An error can name a job of which only the id is known.
+  const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
+  const thing: Exclude<DownloadSource, string> = isRead
+    ? source
+    : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}` }, options);
 
+  origin.thing = thing;
   if ("counts" in thing) {
     const batch = thing as Schemas["Batch"];
     // Without a link the API says why: the batch has not ended, or it has no ZIP.
@@ -119,12 +124,41 @@ const placeOf = async (client: Transport, source: DownloadSource, options: Reque
 /** A network can answer with a page of its own, to sign in or to say no. Saved as `report.pdf` it would pass for the result. */
 const notTheResult = (why: string): NovitoraError => new NovitoraError(`This is not the result: ${why}.`);
 
+/** What is being downloaded. Until it was read, only its id is known, and that is enough to wait for it. */
+interface Origin {
+  thing: { id: string };
+}
+/**
+ * Names the job or the batch on an error, so whoever catches it goes on with that and does not pay for it again. It has
+ * the link to the result, which opens without a key: so a log of the error does not show it.
+ */
+const about = ({ thing }: Origin, error: unknown): unknown => {
+  const kind = /^(job|batch)_/.exec(thing?.id)?.[1] as "job" | "batch" | undefined;
+  if (kind && error instanceof NovitoraError && !error[kind])
+    Object.defineProperty(error, kind, { value: thing, enumerable: false });
+  return error;
+};
+
 export const download = async (
   client: Transport,
   source: DownloadSource,
   options: RequestOptions,
 ): Promise<Download> => {
-  const { call, file } = await placeOf(client, source, options);
+  const origin: Origin = { thing: typeof source === "string" ? { id: source } : source };
+  try {
+    return await begin(client, source, options, origin);
+  } catch (error) {
+    throw about(origin, error);
+  }
+};
+
+const begin = async (
+  client: Transport,
+  source: DownloadSource,
+  options: RequestOptions,
+  origin: Origin,
+): Promise<Download> => {
+  const { call, file } = await placeOf(client, source, options, origin);
   // Packed bytes would have other places than those a broken download asks for again.
   const plain = { ...call, headers: { "accept-encoding": "identity" } };
   const open = (from: number, mark: string | null, own = options) =>
@@ -264,7 +298,9 @@ export const download = async (
   const stream = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
-        const bytes = await readOn();
+        const bytes = await readOn().catch((error) => {
+          throw about(origin, error);
+        });
         if (bytes) controller.enqueue(bytes);
         else controller.close();
       },

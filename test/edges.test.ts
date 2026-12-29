@@ -766,12 +766,12 @@ describe("waiting", () => {
     expect(clock).toBe(21_000);
   });
 
-  it("a job that was never read is an error when the time is over, and has no job on it", async () => {
+  it("a job that was never read is an error when the time is over, and names the job", async () => {
     stopClock(LIMITS);
     const { fetch } = answers(new Error("gone"));
     const error = await caught(novitora(fetch).wait("job_1", { maxWait: 2_000 }));
     expect(error).toBeInstanceOf(APIConnectionError);
-    expect(error.job).toBeUndefined();
+    expect(error.job).toEqual({ id: "job_1" });
   });
 
   it("an answer of the API that says no does not end the held answers, a broken connection does", async () => {
