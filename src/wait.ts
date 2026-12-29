@@ -71,7 +71,7 @@ export const waitFor = async <T extends Running>(
   const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
   checkRequestOptions(plain); // what has ended is not asked for
   const path = `/v1/${kind}/${segment(id as string)}`;
-  let thing = first;
+  let thing = first?.status ? first : undefined; // an error can name one of which only the id is known
   let heard = now();
   let failed = 0;
   let holds = true;
@@ -120,7 +120,7 @@ export const waitFor = async <T extends Running>(
       await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
     }
   } catch (error) {
-    if (error instanceof NovitoraError && thing) note(error, thing);
+    if (error instanceof NovitoraError) note(error, thing ?? ({ id } as T)); // not read yet, but it is there and paid
     throw error;
   }
   return thing;
