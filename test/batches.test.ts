@@ -209,7 +209,10 @@ it("an error leads on: by the key when the start was cut, by the batch when it h
 });
 
 it("the ZIP of a batch goes on where it broke off, by its link or with the key", async () => {
-  const content = Buffer.from(Array.from({ length: 300_000 }, (_, i) => i % 251));
+  const end = Buffer.alloc(22);
+  end.write("PK\x05\x06", "latin1");
+  end.writeUInt32LE(300_000, 16);
+  const content = Buffer.concat([Buffer.from(Array.from({ length: 300_000 }, (_, i) => i % 251)), end]);
   const { novitora, seen, url } = await setup((request, response) => {
     if (request.path === "/v1/batches/batch_1") return json(response, 200, batch("finished"));
     const from = Number(request.headers.range?.match(/^bytes=(\d+)-$/)?.[1] ?? 0);

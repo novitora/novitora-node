@@ -103,6 +103,8 @@ export interface CallSpec {
   takesKey?: boolean;
   /** `"refused"`: doing it twice would matter, so it is sent again only when the API said it did nothing. */
   repeat?: "always" | "refused";
+  /** An answer without a body is fine. Usually it is only after a DELETE. */
+  mayBeEmpty?: boolean;
   /** One of many that belong together. While the API says when to come back, that is no failure and counts as no try. */
   patient?: boolean;
   /** Seconds the API may hold the answer. They come on top of the time limit. */
@@ -141,8 +143,9 @@ export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
 export const pauseBefore = (tried: number, headers?: Headers): number | undefined => {
   const asked = headers ? retryAfterSeconds(headers) : undefined;
   if (asked !== undefined) {
+    const least = Math.max(1, asked); // "at once" would only make a storm of tries
     // A bit more by chance, never less: many callers told the same second must not all come back in it.
-    return asked > LONGEST_PAUSE_SECONDS ? undefined : asked * 1000 + Math.random() * Math.max(250, asked * 100);
+    return asked > LONGEST_PAUSE_SECONDS ? undefined : least * 1000 + Math.random() * Math.max(250, least * 100);
   }
   const usual = PAUSES_SECONDS[Math.min(tried, PAUSES_SECONDS.length) - 1] as number;
   return usual * 1000 * (0.75 + Math.random() * 0.5);
@@ -348,7 +351,7 @@ export class Transport {
     return this.send(call, options, async (response) => {
       // A part of an upload goes to a storage, whose answer has nothing for us.
       if (WHOLE_ADDRESS.test(call.path)) await response.text();
-      else return (await readObject(response)) as T;
+      else return (await readObject(response, call.mayBeEmpty ?? call.method === "DELETE")) as T;
       return undefined as T;
     });
   }
@@ -388,12 +391,13 @@ const readAnswer = async (response: Response): Promise<unknown> => {
 };
 
 /**
- * The API answers with an object, or with 204 and nothing. Anything else comes from something in between, such as the
- * sign-in page of a network, and nobody knows whether the request ever got there.
+ * The API answers with an object, or where it has nothing to say, as after a DELETE, with 204 and nothing. Anything else
+ * comes from something in between, such as the sign-in page of a network, and nobody knows whether the request ever got
+ * there.
  */
-export const readObject = async (response: Response): Promise<unknown> => {
+export const readObject = async (response: Response, mayBeEmpty = false): Promise<unknown> => {
   const text = await response.text();
-  if (response.status === 204) return undefined;
+  if (response.status === 204 && mayBeEmpty) return undefined;
   let answer: unknown;
   try {
     answer = JSON.parse(text);

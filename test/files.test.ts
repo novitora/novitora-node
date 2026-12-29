@@ -455,6 +455,67 @@ it.each([
   },
 );
 
+/** A ZIP of one file that is not packed. A big one (ZIP64) has two more records before its last. */
+const zipOf = (inside: Buffer, isBig = false): Buffer => {
+  const head = Buffer.alloc(30);
+  head.write("PK\x03\x04", "latin1");
+  const list = Buffer.alloc(46);
+  list.write("PK\x01\x02", "latin1");
+  const big = Buffer.alloc(isBig ? 76 : 0);
+  if (isBig) {
+    big.write("PK\x06\x07", 56, "latin1");
+    big.writeUInt32LE(head.length + inside.length + list.length, 64);
+  }
+  const end = Buffer.alloc(22);
+  end.write("PK\x05\x06", "latin1");
+  end.writeUInt32LE(list.length, 12);
+  end.writeUInt32LE(isBig ? 0xffffffff : head.length + inside.length, 16);
+  return Buffer.concat([head, inside, list, big, end]);
+};
+it.each([false, true])(
+  "a ZIP is whole only when its last record is there, whatever size is named: %s",
+  async (isNamed) => {
+    const inner = zipOf(content.subarray(0, 1000));
+    const whole = zipOf(inner);
+    let zip = whole;
+    let sent = 0;
+    let mark: Record<string, string> = MARK;
+    const { novitora, seen, url } = await setup((request, response) => {
+      const from = Number(request.headers.range?.match(/\d+/)?.[0] ?? 0);
+      if (from) {
+        const place = `bytes ${from}-${zip.length - 1}/${zip.length}`;
+        return response.writeHead(206, { ...mark, "content-range": place }).end(zip.subarray(from));
+      }
+      // The end of the connection is the end of the answer, as with old proxies: nothing says that it was cut.
+      response.useChunkedEncodingByDefault = false;
+      const size = isNamed ? { "content-length": sent } : {}; // of what is left, by whoever cut it
+      return response
+        .writeHead(200, { "content-type": "application/zip", ...size, ...mark })
+        .end(zip.subarray(0, sent));
+    });
+    const load = () => novitora.download(job("succeeded", { output_count: 2, download_url: `${url}/d` }) as never);
+    for (const one of [whole, zipOf(inner, true)]) {
+      [zip, sent] = [one, one.length];
+      expect(one.equals(await watched(load()).then((it) => it.bytes()))).toBe(true);
+    }
+    expect(seen).toHaveLength(2);
+    // The second place is the end of a ZIP inside, which looks like an end.
+    const big = zipOf(zipOf(inner, true));
+    for (const [one, place] of [
+      [whole, 500],
+      [whole, 30 + inner.length],
+      [whole, whole.length - 1],
+      [big, big.length - 68],
+    ] as const) {
+      [zip, sent, mark] = [one, place, MARK];
+      expect(one.equals(await watched(load()).then((it) => it.bytes()))).toBe(true);
+      mark = {};
+      await expect(save(watched(load()), join(folder, "a.zip"))).rejects.toThrow("broke off");
+    }
+    expect(await readdir(folder)).toEqual([]);
+  },
+);
+
 it("a path that ends with / is a folder, and folders that are missing are made", async () => {
   const { novitora, url } = await setup((_, response) => {
     response.writeHead(200, { etag: etagOf(content), "content-length": String(content.length) }).end(content);
@@ -484,6 +545,15 @@ it("without a link the result comes through the API, with the key", async () => 
   expect(await download.text()).toBe("bytes");
   expect(seen[0]?.path).toBe("/v1/jobs/job_1/content");
   expect(seen[0]?.headers.authorization).toBe("Bearer nvt_live_eu_x");
+});
+
+it("a name is saved without the characters that no disk takes", async () => {
+  const { novitora } = await setup((_, response) =>
+    response.writeHead(200, { "content-disposition": "attachment; filename*=UTF-8''a%00b%0A.pdf" }).end("bytes"),
+  );
+  const path = await save(novitora.download(job("succeeded", { output_count: 1 }) as never), folder);
+  expect(path).toBe(join(folder, "ab.pdf"));
+  expect(await readFile(path, "utf8")).toBe("bytes");
 });
 
 it.each([
@@ -530,6 +600,13 @@ it("saves under a name as long as a disk allows", async () => {
   expect(await readdir(folder)).toEqual([name]);
 });
 
+it("an answer without a body is not saved as an empty result", async () => {
+  const { novitora } = await setup((_, response) => response.writeHead(204).end());
+  const several = job("succeeded", { output_count: 2 }) as never;
+  await expect(save(novitora.download(several), `${folder}/`)).rejects.toThrow("not the result");
+  expect(await readdir(folder)).toEqual([]);
+});
+
 it.each([1, 2])("a web page is not saved as a ZIP, as answer %i", async (place) => {
   let asked = 0;
   const { novitora, url } = await setup((request, response) => {
@@ -547,7 +624,9 @@ it.each([1, 2])("a web page is not saved as a ZIP, as answer %i", async (place) 
 it("a ZIP of several files is not saved under the name of a single one", async () => {
   const named = { "content-disposition": 'attachment; filename="book.zip"' };
   const { novitora, url } = await setup((request, response) =>
-    response.writeHead(200, { "content-type": "application/zip", ...(request.path === "/d" ? named : {}) }).end("PK"),
+    response
+      .writeHead(200, { "content-type": "application/zip", ...(request.path === "/d" ? named : {}) })
+      .end(zipOf(content)),
   );
   const several = job("succeeded", { output_count: 2, download_url: `${url}/d` });
   await expect(save(novitora.download(several as never), join(folder, "cover.jpg"))).rejects.toThrow("several files");
