@@ -13,7 +13,7 @@ import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const idOf = (name, version) => `SPDXRef-Package-${`${name}-${version}`.replace(/[^A-Za-z0-9.-]+/g, "-")}`;
-const purlOf = (name, version) => `pkg:npm/${name.replace("@", "%40")}@${version}`;
+const purlOf = (name, version) => `pkg:npm/${name.replaceAll("@", "%40")}@${version}`;
 
 /** The lines "name version (licence)" that a build wrote above each licence. */
 export const partsInside = (text) =>
