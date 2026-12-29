@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.3",
+  "commit": "e9a2cd58fb20c22445c7757155664a239f185ebe",
+  "files": {
+    "novitora-sdk-1.7.3.tgz": "sha512-BOGRWQ5WAQGAlz5DFyfCFuJbA/JvGeVDqP9WKO7q2cwlQRkp0khirA85y1EXt1c6anBmm+eI7Q3Jq6Wb9+u+Rg=="
+  },
+  "pull_requests": {
+    "22": "the error of a broken download names its job"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:33:53Z",
+  "key": "novitora-2026-1"
+}
