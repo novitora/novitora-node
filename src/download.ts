@@ -185,7 +185,7 @@ const begin = async (
   let isZip = false;
   const last: Uint8Array[] = []; // pieces of a ZIP, whose end says whether it is whole
   let kept = 0;
-  const hasEnd = () => isZip && !packed;
+  const hasEnd = () => isZip;
 
   /** Looks at an answer before any of its bytes count: is it the result, or the rest of what is here already? */
   const check = ({ status, headers }: Response): void => {
@@ -194,18 +194,20 @@ const begin = async (
     if (received > 0) {
       if (tag !== strong) throw new NovitoraError("The file changed while it was being downloaded.");
       skip = status === 206 ? 0 : received;
-      if (status !== 206) return;
+    }
+    // Some send a part also to a request that asked for no part.
+    if (status === 206) {
       const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
       if (Number(start) !== received)
         throw new NovitoraError("The server sent another part of the file than asked for.");
       // It may send less than was asked for, and end as if that were all. Only the whole length tells.
       if (whole) size ??= Number(whole);
       if (size === null) throw new NovitoraError("The server does not say how much of the file is missing.");
-      return;
     }
-    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity/i, ""));
+    if (received > 0) return;
+    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity|,/gi, ""));
     const length = headers.get("content-length");
-    const told = length !== null && !packed ? Number(length) : null;
+    const told = length !== null && !packed && status !== 206 ? Number(length) : null;
     size ??= told;
     if (!file && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
       throw notTheResult("a web page came instead of the files");

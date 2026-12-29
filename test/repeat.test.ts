@@ -172,6 +172,23 @@ it("what must not happen twice is repeated only when the API refused it", async 
   expect(seen).toHaveLength(2);
 });
 
+it.each([
+  [[503], false],
+  [[429], false],
+  [[500], true],
+  [[500, 503], true],
+] as const)("a delete that got %j and then finds nothing: done is %s", async (before, isDone) => {
+  const { novitora } = await setup((_, response, count) =>
+    json(response, before[count - 1] ?? 404, failure(before[count - 1] ? "busy" : "not_found")),
+  );
+  const done = await novitora.jobs.delete("job_1").then(
+    () => true,
+    (error) => error,
+  );
+  if (isDone) expect(done).toBe(true);
+  else expect(done).toBeInstanceOf(NotFoundError);
+});
+
 it("a repeated delete that finds nothing is done, a first one is an error", async () => {
   const { novitora } = await setup((_, response, count) =>
     count === 1 ? response.destroy() : json(response, 404, failure("not_found")),

@@ -4,9 +4,10 @@
 import { Buffer } from "node:buffer"; // no global in Supabase
 import * as http from "node:http";
 import * as https from "node:https";
-import { Readable } from "node:stream";
+import { type Duplex, pipeline, Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import * as tls from "node:tls";
+import * as zlib from "node:zlib";
 import { NovitoraError } from "./errors.js";
 import type { FetchLike } from "./runtime.js";
 
@@ -67,6 +68,25 @@ const useSystemCertificates = (): boolean => {
   return withSystem;
 };
 
+/** `zstd` only since Node.js 22.15. */
+const UNPACK = new Map<string, (() => Duplex) | undefined>([
+  ["gzip", zlib.createGunzip],
+  ["deflate", zlib.createInflate],
+  ["br", zlib.createBrotliDecompress],
+  ["zstd", zlib.createZstdDecompress],
+]);
+/** The bytes as they were before something on the way packed them. Every other `fetch` does this by itself. */
+const unpacked = (message: http.IncomingMessage): Readable => {
+  const codings = (message.headers["content-encoding"] ?? "").toLowerCase().split(/[\s,]+/);
+  let bytes: Readable = message;
+  for (const coding of codings.filter((one) => one && one !== "identity").reverse()) {
+    const unpack = UNPACK.get(coding);
+    if (!unpack) throw new Error(`the answer came packed as ${JSON.stringify(coding)}, which cannot be unpacked`);
+    bytes = pipeline(bytes, unpack(), () => {}); // whoever reads it hears of an error
+  }
+  return bytes;
+};
+
 const once: FetchLike = (url, { method, headers, body, signal }) =>
   new Promise((resolve, reject) => {
     const secure = url.startsWith("https:");
@@ -93,10 +113,10 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
         }
         const empty = method === "HEAD" || status === 204 || status === 205 || status === 304;
         if (empty) message.resume();
-        const stream = empty ? null : (Readable.toWeb(message) as unknown as ReadableStream<Uint8Array>);
+        const stream = empty ? null : (Readable.toWeb(unpacked(message)) as unknown as ReadableStream<Uint8Array>);
         resolve(new Response(stream, { status, statusText: message.statusMessage ?? "", headers: received }));
       } catch (error) {
-        // A status or a header that there cannot be. Thrown here it would end the whole program.
+        // A status or a header that there cannot be, or bytes that nobody can read. Thrown here it would end the whole program.
         message.destroy();
         reject(error);
       }
