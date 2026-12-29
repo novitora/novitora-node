@@ -1,19 +1,21 @@
 name: Release
 
-# Every push to main runs semantic-release. It reads the conventional commits since the last tag and, when one
-# is a feat, fix or perf, sets the version, builds and packs the library, tags v<version> and writes the GitHub
-# release. The publish job then puts that exact tarball on npm. Other commits release nothing.
+# Every push to main asks scripts/release/plan.mjs whether a commit since the last version tag is a feat, fix or perf.
+# When one is, the version goes through jobs that share nothing but the finished files:
 #
-# If publishing fails, re-run the failed publish job: the tarball stays attached to the run.
+#   plan     reads the commits and works out the number and the notes. It may only read.
+#   tests    all of ci.yml for this commit, on every version of Node.js and every system.
+#   build    makes the package in a closed container, with no key, no right to write and no cache.
+#   publish  puts exactly that package on npm. It proves with its identity who it is, and runs no package of others.
+#   release  writes the release on GitHub with the list of parts, which makes the tag. The same goes for it.
 #
-# semantic-release pushes the tag before it writes the GitHub release, so the tarball is kept and published even
-# when that last step fails; then write the release for the tag by hand. A re-run after the tag exists releases
-# nothing, so never delete a tag that may already be on the registry.
+# Any job can be started again on its own: the package stays with the run for 30 days, a version that is on npm already
+# is compared and left alone, and so is a release that is out. The tag comes last, so a version that npm did not take has
+# no tag. How to build the same file on your own machine: scripts/release/in-container.sh.
 on:
   push:
     branches: [main]
-  # Runs the same release from main by hand, for a first release or after an outage. semantic-release
-  # releases only from main, and the npm environment admits only main.
+  # Runs the same release from main by hand, after an outage. The npm environment admits only main.
   workflow_dispatch:
     inputs:
       stage:
@@ -28,72 +30,105 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Version and build
+  plan:
+    name: Plan
+    if: github.ref == 'refs/heads/main' # started by hand on another branch, nothing goes out
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push the version tag and create the GitHub release
+      contents: read
     outputs:
-      version: ${{ steps.semantic-release.outputs.version }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # every commit since the last version tag
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - id: plan
+        run: node scripts/release/plan.mjs
+
+  tests:
+    name: Tests
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
-          node-version: 26
-      - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm run names:check
-      - run: npm test
-      - run: npm ci --ignore-scripts --prefix .release
-      - name: semantic-release
-        id: semantic-release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .release/node_modules/.bin/semantic-release
-      - name: Keep the tarball for the publish job
-        if: ${{ !cancelled() && steps.semantic-release.outputs.version != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          fetch-depth: 0 # the plan once more, for release.json
+          persist-credentials: false
+      - run: scripts/release/in-container.sh "$VERSION" out
+      - name: Add the plan and the list of parts
+        run: |
+          node scripts/release/plan.mjs release.json
+          node scripts/release/parts.mjs release.json out
+          mv release.json out/
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: package
-          path: release/*.tgz
+          path: out/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true # for a job that is started again
+      # The files are out of reach by now, so what runs from here on cannot change them.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: The package installs and loads
+        run: node scripts/pack-check.mjs "out/novitora-sdk-$VERSION.tgz"
 
   publish:
     name: Publish to npm
-    needs: release
-    if: ${{ !cancelled() && needs.release.outputs.version != '' }}
+    needs: [plan, tests, build]
     runs-on: ubuntu-latest
-    # The npm environment admits only main. npm trusted publishing names this workflow and environment, so only
-    # this job can publish. Until trusted publishing is set up for the package (it has to exist first), the
-    # environment holds NPM_TOKEN for the first publish; the secret is deleted right after.
+    # npm trusts exactly this workflow file and this environment, which admits only main. No key is stored anywhere.
     environment: npm
     permissions:
       contents: read
-      id-token: write # npm trusted publishing and provenance
+      id-token: write # npm trusted publishing and the proof of origin
     env:
       NPM_STAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.stage && '1' || '' }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      - name: Check npm version
-        run: node scripts/check-npm-version.mjs
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          package-manager-cache: false
+      - run: node scripts/check-npm-version.mjs
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package
-          path: release
-      - name: Publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          VERSION: ${{ needs.release.outputs.version }}
-        run: scripts/publish-npm.sh "release/novitora-sdk-${VERSION}.tgz"
+          path: out
+      - run: scripts/publish-npm.sh "out/novitora-sdk-${VERSION}.tgz"
+
+  release:
+    name: Release on GitHub
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release and its tag
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package
+          path: out
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/release-on-github.mjs out

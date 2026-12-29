@@ -4,4 +4,4 @@ coverage/
 *.tgz
 .env
 graphify-out/
-release/
+/out/

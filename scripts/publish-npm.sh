@@ -22,6 +22,13 @@ if [[ -n "$published" ]]; then
   echo "publish-npm: $name@$version is already on npm with different contents ($published)" >&2
   exit 1
 fi
+# npm takes this package from its own repository only. Anywhere else, such as a fork, everything up to the upload runs.
+home=$(node -p 'JSON.parse(require("fs").readFileSync("scripts/release/about.json", "utf8")).repository')
+if [[ "${GITHUB_REPOSITORY:-}" != "$home" ]]; then
+  npm publish "$tarball" --dry-run --access public
+  echo "publish-npm: $name@$version is ready. Not uploaded, because this is ${GITHUB_REPOSITORY:-no workflow} and not $home"
+  exit 0
+fi
 if [[ "${NPM_STAGE:-}" == "1" ]]; then
   staged_shasum=$(npm stage list "$name" --json 2>/dev/null | node -e '
     const [pkg, ver] = process.argv.slice(1);
