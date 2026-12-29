@@ -1,0 +1,15 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.6.1",
+  "commit": "fdc0b7f4978cc1af063e99f92daaa2b3159db4ae",
+  "files": {
+    "novitora-sdk-1.6.1.tgz": "sha512-ywiofhK/SWlwGF1yP3m0e0pWiel6QIiXBOPI49xml9xydfnv96msqd6qjTngZVnmr1UUpWLGY4zTgTVNgeZeQQ=="
+  },
+  "pull_requests": {
+    "17": "shorter README, no change to the code"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T20:05:50Z",
+  "key": "novitora-2026-1"
+}
