@@ -226,7 +226,7 @@ export const sendFile = async (
     await Promise.all(
       missing.map(async (part) => {
         const body = blob.slice(part.offset, part.offset + part.size);
-        const call = { method: "PUT", path: part.url, body, headers, auth: false };
+        const call = { method: "PUT", path: part.url, body, headers, auth: false, patient };
         const put = async () => {
           if (expired) return;
           try {
@@ -246,7 +246,7 @@ export const sendFile = async (
       }),
     );
     if (failure !== undefined && !expired) throw failure;
-    if (!expired) return client.json<FileObject>({ method: "GET", path: `/v1/files/${uploaded.id}` }, options);
+    if (!expired) return client.json<FileObject>({ method: "GET", path: `/v1/files/${uploaded.id}`, patient }, options);
     if (round >= 5)
       throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
     uploaded = await ask();
