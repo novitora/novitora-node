@@ -1,0 +1,15 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.3.0",
+  "commit": "f52af51fac30076585f1234d6d77a946c20ee003",
+  "files": {
+    "novitora-sdk-1.3.0.tgz": "sha512-HD4acLc8OsHzmhrX4Gme+K35pzwdmVHiG2x2egeIpc2aJXDTsxRujXKueYUwgnd6qPE8EAjQd5mhcSoNheZZuQ=="
+  },
+  "pull_requests": {
+    "9": "what remove-metadata took out of a photo"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T20:05:31Z",
+  "key": "novitora-2026-1"
+}
