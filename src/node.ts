@@ -3,7 +3,7 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { randomBytes } from "node:crypto";
 import { createWriteStream, openAsBlob } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { access, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -24,22 +24,52 @@ export * from "./index.js";
 export { default } from "./index.js";
 
 const FOUR_GIB = 2 ** 32;
+const WHY: Record<string, string> = {
+  ENOENT: "it is not there",
+  EACCES: "permission denied",
+  EPERM: "permission denied",
+  EEXIST: "a file is in the way",
+  ENOTDIR: "a file is in the way",
+  ENOSPC: "the disk is full",
+  EMFILE: "this program has too many files open",
+};
 
+/** What the system says about a file, as an error of ours. Its `code` stays, such as `ENOENT`. Others pass through. */
+const aboutFile = (what: string, cause: unknown): unknown => {
+  const { code } = (cause ?? {}) as { code?: unknown };
+  if (cause instanceof NovitoraError || typeof code !== "string" || !/^E[A-Z0-9]+$/.test(code)) return cause;
+  const why = WHY[code];
+  return Object.assign(new NovitoraError(`${what}: ${why ? `${why} (${code})` : code}.`, { cause }), { code });
+};
+
+const tryToOpen = async (path: string): Promise<void> => (await open(path)).close();
+
+/** Finds out what it is, and whether it can be read, before anything is sent. */
 const openPath = async (path: string): Promise<Blob> => {
-  // Asked first, because Bun opens a file that is not there, and Node.js opens a folder.
-  const { size, isFile } = await stat(path).then((info) => ({ size: info.size, isFile: info.isFile() }));
-  if (!isFile) throw new NovitoraError(`${JSON.stringify(path)} is not a file, perhaps a folder.`);
-  const blob = await openAsBlob(path);
-  // Older versions of Node.js count only to 4 GiB, and would send the first few bytes of a bigger file.
-  if (size >= FOUR_GIB && blob.size !== size) {
-    throw new NovitoraError(`${JSON.stringify(path)} has ${size} bytes, too many for this version of Node.js to read.`);
+  try {
+    // Asked first, because Bun opens a file that is not there, and Node.js opens a folder.
+    const info = await stat(path);
+    if (!info.isFile()) throw new NovitoraError(`${JSON.stringify(path)} is not a file, perhaps a folder.`);
+    // Opening it always would take one of the few files that a program may have open. So only when the system says no,
+    // and on Windows, which has more of them and does not say it.
+    if (process.platform === "win32") await tryToOpen(path);
+    else await access(path, constants.R_OK).catch(() => tryToOpen(path));
+    const blob = await openAsBlob(path);
+    // Older versions of Node.js count only to 4 GiB, and would send the first few bytes of a bigger file.
+    if (info.size >= FOUR_GIB && blob.size !== info.size) {
+      const what = `${JSON.stringify(path)} has ${info.size} bytes`;
+      throw new NovitoraError(`${what}, too many for this version of Node.js to read.`);
+    }
+    return blob;
+  } catch (error) {
+    throw aboutFile(`The file ${resolve(path)} cannot be read`, error);
   }
-  return blob;
 };
 
 /** A file on this machine, for any field that takes a file. It is read piece by piece while it is sent. */
 export const fromPath = (path: string | URL, options: { name?: string } = {}): LazyFile => {
   checkNames(options, { name: true });
+  if (typeof path !== "string" && !(path instanceof URL)) throw new NovitoraError("fromPath() takes a path.");
   const place = path instanceof URL ? fileURLToPath(path) : path;
   return { name: options.name ?? basename(place), blob: () => openPath(place), check: () => openPath(place) };
 };
@@ -51,6 +81,10 @@ export const fromPath = (path: string | URL, options: { name?: string } = {}): L
  */
 export const save = async (result: Download | Promise<Download>, path: string): Promise<string> => {
   const download = await result;
+  if (typeof path !== "string") {
+    await download.stream.cancel().catch(() => {});
+    throw new NovitoraError("save() takes a path.");
+  }
   const isFolder =
     path.endsWith("/") ||
     path.endsWith(sep) ||
@@ -77,8 +111,8 @@ export const save = async (result: Download | Promise<Download>, path: string): 
     await rename(partial, target);
   } catch (error) {
     await download.stream.cancel().catch(() => {}); // when nothing has read it yet; otherwise it is closed already
-    await rm(partial, { force: true });
-    throw error;
+    await rm(partial, { force: true }).catch(() => {});
+    throw aboutFile(`The result cannot be saved as ${target}`, error);
   }
   return target;
 };

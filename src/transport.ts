@@ -109,6 +109,9 @@ export interface CallSpec {
   hold?: number;
 }
 
+/** What a header can hold. */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
+const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 const WHOLE_ADDRESS = /^https?:\/\//i;
 const ADDRESS = /^https?:\/\/(\[[^\]/]+\]|[^/?#@:\s]+)(:\d+)?(\/[^?#\s]*)?$/i;
 
@@ -176,7 +179,7 @@ export class Transport {
   constructor(options: ClientOptions = {}) {
     checkNames(options, CLIENT_OPTIONS);
     const given = options.apiKey === undefined ? env("NOVITORA_API_KEY") : options.apiKey;
-    this.#apiKey = typeof given === "string" ? given.trim() : given;
+    this.#apiKey = typeof given === "function" ? given : textOf(given);
     const address = options.baseURL ?? env("NOVITORA_BASE_URL");
     // The docs write addresses with /v1 at the end, and every path here begins with it. Ours with http:// is a slip, and
     // would send the key in the open.
@@ -224,7 +227,7 @@ export class Transport {
 
   private async key(): Promise<string> {
     const given = this.#apiKey;
-    const key = typeof given === "function" ? (await given())?.trim() : given;
+    const key = typeof given === "function" ? textOf(await given()) : given;
     if (!key) {
       throw new NovitoraError(
         "There is no API key: pass `apiKey` or set NOVITORA_API_KEY. Make one at https://novitora.com/account/api-keys.",
@@ -272,13 +275,18 @@ export class Transport {
   ): Promise<T> {
     checkRequestOptions(options);
     const { url, own } = this.address(call);
-    const body = call.body ?? (call.json === undefined ? undefined : JSON.stringify(call.json));
+    const body = call.body ?? (call.json === undefined ? undefined : jsonOf(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
     if (call.json !== undefined) headers["content-type"] = "application/json";
     if (key !== undefined) headers["idempotency-key"] = key;
     // Browsers ask the API for permission before they send a header of ours, so a page sends none.
     if (!inWebPage()) headers["user-agent"] = this.userAgent;
-    new Headers(headers); // refuses what no header can hold: a slip, not a broken connection
+    // A slip, not a broken connection. Without the value: it can be a key of the caller's gateway.
+    for (const [name, value] of Object.entries(headers)) {
+      if (value === undefined) throw new NovitoraError(`The header ${JSON.stringify(name)} has no value.`);
+      if (!HEADER_NAME.test(name) || !HEADER_VALUE.test(value))
+        throw new NovitoraError(`The header ${JSON.stringify(name)} has a character that no header can hold.`);
+    }
     const usual = checkTimeout(options.timeout ?? this.timeout);
     const limit = Math.min(
       usual + (call.hold ?? 0) * 1000 + (call.body?.size ?? 0) / SLOWEST_BYTES_PER_MS,
@@ -322,7 +330,10 @@ export class Transport {
         if (cause instanceof NovitoraError) throw cause;
         const late = clock.signal.aborted;
         if (!always || tried >= tries) {
-          throw late ? new APITimeoutError() : new APIConnectionError(reasonOf(cause), { cause });
+          const { host } = new URL(url); // no more of it: a link to a result needs no key
+          throw late
+            ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1000} seconds.`)
+            : new APIConnectionError(`The connection to ${host} failed${reasonOf(cause)}`, { cause });
         }
         pause = pauseBefore(tried) as number;
       } finally {
@@ -393,9 +404,46 @@ export const readObject = async (response: Response): Promise<unknown> => {
   throw new Error(`this came instead of the API's answer: ${text.slice(0, 200) || "nothing"}`);
 };
 
+/** What to look at, for the faults that are not on our side. */
+const ADVICE: [codes: RegExp, advice: string][] = [
+  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
+  [
+    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
+    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy",
+  ],
+  [
+    /CERT|^UNABLE_TO_/,
+    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS",
+  ],
+];
 const reasonOf = (cause: unknown): string => {
-  const inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
-  return inner instanceof Error && inner.message ? `The connection failed: ${inner.message}` : "The connection failed.";
+  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
+  // A name with several addresses fails with a list, which says nothing itself.
+  if (inner instanceof AggregateError && !inner.message) inner = inner.errors[0];
+  if (!(inner instanceof Error)) return ".";
+  const { code } = inner as { code?: unknown };
+  const reason = inner.message.trim() || (isText(code) ? code : "");
+  const advice = isText(code) ? ADVICE.find(([codes]) => codes.test(code))?.[1] : undefined;
+  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
+};
+
+const isText = (value: unknown): value is string => typeof value === "string";
+
+/** A key as it was given, without what a file or a shell leaves around it. */
+const textOf = (key: unknown): string | null | undefined => {
+  if (isText(key)) return key.trim();
+  if (key === null || key === undefined) return key;
+  throw new NovitoraError("`apiKey` is a text, or a function that gives one.");
+};
+
+export const jsonOf = (value: unknown): string => {
+  try {
+    return JSON.stringify(value);
+  } catch (cause) {
+    throw new NovitoraError("A field has something in it that cannot be sent as JSON, such as itself or a BigInt.", {
+      cause,
+    });
+  }
 };
 
 /**

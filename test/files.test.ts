@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AbortError, APIConnectionError, type Download, fromPath, Novitora, save } from "../src/node.js";
+import { AbortError, APIConnectionError, type Download, fromPath, Novitora, NovitoraError, save } from "../src/node.js";
 import { type Answer, etagOf, failure, job, json, serve } from "./server.js";
 
 const MB = 1024 * 1024;
@@ -49,7 +49,12 @@ it("text is never read as a path on the disk", async () => {
 it("a folder, a missing file and a file that this Node.js cannot count are never sent as something else", async () => {
   const { novitora, seen } = await setup((_, response) => json(response, 413, failure("file_too_large")));
   const missing = join(folder, "missing.pdf");
-  await expect(novitora.start("convert", { file: fromPath(missing), to: "pdf" })).rejects.toThrow("ENOENT");
+  const error = await novitora.start("convert", { file: fromPath(missing), to: "pdf" }).then(null, (e) => e);
+  expect(error).toBeInstanceOf(NovitoraError);
+  expect(error).toMatchObject({
+    code: "ENOENT",
+    message: `The file ${missing} cannot be read: it is not there (ENOENT).`,
+  });
   await expect(novitora.start("convert", { file: fromPath(folder), to: "pdf" })).rejects.toThrow("is not a file");
   for (const file of ["file_1", { id: "file_1" }])
     await expect(novitora.files.upload(file as never)).rejects.toThrow("upload() takes a file");
@@ -60,6 +65,34 @@ it("a folder, a missing file and a file that this Node.js cannot count are never
   await truncate(huge, 2 ** 32 + 10);
   await expect(novitora.start("convert", { file: fromPath(huge), to: "mp4" })).rejects.toThrow(/too many|too_large/);
   expect(seen.every((one) => JSON.parse(String(one.body)).size === 2 ** 32 + 10)).toBe(true);
+});
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "a file that may not be read, and a folder that may not be written to, are no broken connection",
+  async () => {
+    const { url, novitora, seen } = await setup((_, response) => response.writeHead(200).end("pdf"));
+    const closed = join(folder, "closed");
+    await mkdir(closed, { mode: 0o500 });
+    await writeFile(join(folder, "secret.pdf"), "a", { mode: 0 });
+    const read = await novitora.files.upload(fromPath(join(folder, "secret.pdf"))).then(null, (e) => e);
+    expect(read).toBeInstanceOf(NovitoraError);
+    expect(read).not.toBeInstanceOf(APIConnectionError);
+    expect(read.code).toBe("EACCES");
+    expect(seen).toHaveLength(0);
+    const done = job("succeeded", { output_count: 1, download_url: `${url}/link` });
+    const saved = await save(novitora.download(done as never), join(closed, "new", "a.pdf")).then(null, (e) => e);
+    expect(saved).toBeInstanceOf(NovitoraError);
+    expect(saved).toMatchObject({ code: "EACCES", message: expect.stringContaining(join(closed, "new", "a.pdf")) });
+  },
+);
+
+it("a result without a place to go is let go of", async () => {
+  const { url, novitora } = await setup((_, response) => response.writeHead(200).end("pdf"));
+  const done = job("succeeded", { output_count: 1, download_url: `${url}/link` });
+  const download = await novitora.download(done as never);
+  const cancel = vi.spyOn(download.stream, "cancel");
+  await expect(save(download, undefined as never)).rejects.toThrow("save() takes a path");
+  expect(cancel).toHaveBeenCalled();
 });
 
 it("small files travel in the start itself, with their names and the options", async () => {

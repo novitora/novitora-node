@@ -237,18 +237,19 @@ const visitor = new Novitora({ apiKey: token }); // in the page
 
 All of them are a `NovitoraError`.
 
-| Error                                   | When                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `JobFailedError`                        | The job failed or was canceled. `job` and `code` say more. It cost nothing |
-| `InvalidRequestError`                   | 400, 413, 415, 422: `param` names the field                                |
-| `AuthenticationError`                   | 401: the key is wrong or over                                              |
-| `PaymentRequiredError`                  | 402: no credits, or a cap is reached                                       |
-| `PermissionDeniedError`                 | 403: this key may not do that                                              |
-| `NotFoundError`, `ConflictError`        | 404, 409                                                                   |
-| `RateLimitError`                        | 429: `retryAfter` says in how many seconds to come back                    |
-| `ServerError`                           | 5xx: our fault. `job` or `idempotencyKey` lead on, see above               |
-| `APIError`                              | Any other, such as 410: we had to take the tool away                       |
-| `APIConnectionError`, `APITimeoutError` | No answer. `job` or `idempotencyKey` lead on, see above                    |
+| Error                                   | When                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| `JobFailedError`                        | The job failed or was canceled. `job` and `code` say more. It cost nothing   |
+| `InvalidRequestError`                   | 400, 413, 415, 422: `param` names the field                                  |
+| `AuthenticationError`                   | 401: the key is wrong or over                                                |
+| `PaymentRequiredError`                  | 402: no credits, or a cap is reached                                         |
+| `PermissionDeniedError`                 | 403: this key may not do that                                                |
+| `NotFoundError`, `ConflictError`        | 404, 409                                                                     |
+| `RateLimitError`                        | 429: `retryAfter` says in how many seconds to come back                      |
+| `ServerError`                           | 5xx: our fault. `job` or `idempotencyKey` lead on, see above                 |
+| `APIError`                              | Any other, such as 410: we had to take the tool away                         |
+| `APIConnectionError`, `APITimeoutError` | No answer. `job` or `idempotencyKey` lead on, see above                      |
+| `NovitoraError` itself                  | A slip, or a file here: `code` is the system's word for it, such as `ENOENT` |
 
 Each `APIError` has `message`, `status`, `code`, `param`, `retryable`, `docsUrl` and `requestId`. New codes can appear.
 

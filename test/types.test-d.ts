@@ -2,7 +2,14 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Read by the type check only: each line after "@ts-expect-error" has to be wrong.
-import { type Batch, type components, type FileInput, type Novitora, verifyWebhook } from "../src/index.js";
+import {
+  type Batch,
+  type components,
+  type FileInput,
+  type Novitora,
+  NovitoraError,
+  verifyWebhook,
+} from "../src/index.js";
 
 export const check = async (novitora: Novitora, file: FileInput, name: string): Promise<void> => {
   const job = await novitora.run("convert", { file, to: "a-format-of-2028" });
@@ -36,6 +43,7 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   await novitora.batches.run(name as string, { files: [file], anything: 1 });
   await novitora.batches.wait(batch, { onUpdate: ({ counts }) => console.log(counts.succeeded) });
   await novitora.download(batch);
+  await novitora.account.get().catch((error: unknown) => error instanceof NovitoraError && error.code === "ENOENT");
   const event = await verifyWebhook<Batch>("", {}, { secret: "whsec_" });
   console.log(event.data.counts.failed);
   for await (const one of novitora.jobs.list({ batch_id: batch.id, status: "failed" }))

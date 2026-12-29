@@ -61,6 +61,8 @@ interface Place {
 
 /** Where the bytes are: the link, or the API itself when there is none. */
 const placeOf = async (client: Transport, source: DownloadSource, options: RequestOptions): Promise<Place> => {
+  if (typeof source !== "string" && typeof source?.id !== "string")
+    throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
   let thing: Exclude<DownloadSource, string>;
   if (typeof source !== "string") thing = source;
   else if (source.startsWith("job_")) {
