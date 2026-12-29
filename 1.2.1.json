@@ -1,0 +1,22 @@
+{
+  "package": "@novitora/sdk",
+  "version": "1.2.1",
+  "commit": "1489d0822d72e8519f0772930917cde2030945a0",
+  "files": {
+    "novitora-sdk-1.2.1.tgz": "sha512-6j/y2qHciJ7z+d47X8W24E2ZzcFrigaXhAFv7VRXHOwohcViqvmcvcjiC8OWd9H8YC3/XHED0DFxGb+jFWxjZw=="
+  },
+  "pull_requests": {
+    "6": "frame rate, sound tracks and subtitles are typed options",
+    "5": "newer copy of the API's document"
+  },
+  "other_commits": {
+    "b5be31e": "ownership notices, licence headers and a page for AI tools",
+    "568809a": "a key without the needed right gets an error of its own"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/ci.yml"
+  ],
+  "signed_at": "2026-12-29T20:05:20Z",
+  "key": "novitora-2026-1"
+}
