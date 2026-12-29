@@ -151,6 +151,7 @@ it("the pauses are about 1 and 4 seconds, and never shorter than the API asked",
     expect(pauseBefore(2)).toBeGreaterThanOrEqual(3000);
     expect(pauseBefore(2)).toBeLessThanOrEqual(5000);
     expect(pauseBefore(1, new Headers({ "retry-after": "7" }))).toBeGreaterThanOrEqual(7000);
+    expect(pauseBefore(1, new Headers({ "retry-after": "0" }))).toBeGreaterThanOrEqual(1000);
   }
 });
 
@@ -410,6 +411,20 @@ it("a web page that comes instead of the API's answer is no answer", async () =>
     expect(error.message).toContain("Sign in to the Wi-Fi");
   }
   expect(seen).toHaveLength(12);
+});
+
+it("only what has nothing to say may answer without a body", async () => {
+  const { novitora, seen } = await setup((_, response) => response.writeHead(204).end());
+  for (const call of [
+    () => novitora.start("convert", INPUT),
+    () => novitora.jobs.get("job_1"),
+    () => novitora.wait("job_1", { maxWait: 0 }),
+  ])
+    await expect(call()).rejects.toBeInstanceOf(APIConnectionError);
+  const before = seen.length;
+  await novitora.jobs.delete("job_1");
+  await novitora.request("POST", "/v1/something-new");
+  expect(seen).toHaveLength(before + 2);
 });
 
 it("a status that there cannot be is an error, not the end of the program", async () => {

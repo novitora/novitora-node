@@ -204,6 +204,7 @@ export class Novitora {
         method: method.toUpperCase(),
         path,
         repeat: safe ? "always" : "refused",
+        mayBeEmpty: true,
         ...(options.idempotencyKey === undefined ? {} : { takesKey: true }),
       },
       options,

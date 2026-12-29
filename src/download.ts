@@ -26,6 +26,23 @@ const nameIn = (header: string | null): string | undefined => {
   return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
 };
 
+/** The most that can stand in a ZIP behind the list of its files: two short records, with a remark. */
+const ZIP_END = 20 + 22 + 0xffff;
+/** Whether a ZIP of `length` bytes with this `end` is whole. Its last record says where the list of its files stands. */
+const isWholeZip = (end: Uint8Array, length: number): boolean => {
+  const view = new DataView(end.buffer, end.byteOffset, end.length);
+  for (let at = end.length - 22; at >= 0; at--) {
+    if (view.getUint32(at, true) !== 0x06054b50 || at + 22 + view.getUint16(at + 20, true) !== end.length) continue;
+    // When the places do not fit, it is the end of a ZIP that stands inside this one.
+    const place = length - end.length + at;
+    if (view.getUint32(at + 12, true) + view.getUint32(at + 16, true) === place) return true;
+    // A big one (ZIP64) has two more records in between, of 56 and 20 bytes. The second says where the first is.
+    if (at < 20 || view.getUint32(at - 20, true) !== 0x07064b50) continue;
+    if (Number(view.getBigUint64(at - 12, true)) === place - 76) return true;
+  }
+  return false;
+};
+
 /** A result on its way to you. Read it once: as a stream, as bytes or as text. */
 export class Download {
   constructor(
@@ -131,9 +148,14 @@ export const download = async (
   let since = 0; // where the connection that is open now began
   let tried = 1;
   let skip = 0;
+  let isZip = false;
+  const last: Uint8Array[] = []; // pieces of a ZIP, whose end says whether it is whole
+  let kept = 0;
+  const hasEnd = () => isZip && !packed;
 
   /** Looks at an answer before any of its bytes count: is it the result, or the rest of what is here already? */
   const check = ({ status, headers }: Response): void => {
+    if (status === 204) throw notTheResult("an empty answer came");
     const tag = headers.get("etag");
     if (received > 0) {
       if (tag !== strong) throw new NovitoraError("The file changed while it was being downloaded.");
@@ -155,6 +177,7 @@ export const download = async (
       throw notTheResult("a web page came instead of the files");
     if (told !== null && told !== size) throw notTheResult(`${told} bytes came, and it has ${size}`);
     strong = tag && !tag.startsWith("W/") ? tag : null;
+    isZip = !file && /^application\/zip\b/i.test(headers.get("content-type") ?? "");
   };
   const take = async (response: Response): Promise<void> => {
     try {
@@ -202,6 +225,10 @@ export const download = async (
         if (part.done) {
           const missing = Math.max(skip, (size ?? 0) - received);
           if (missing > 0) throw new Error(`${missing} bytes are missing`);
+          if (hasEnd() && !isWholeZip(new Uint8Array(await new Blob(last as BlobPart[]).arrayBuffer()), received)) {
+            size = null; // whoever cut it named the size of what was left
+            throw new Error("the end of the ZIP is missing");
+          }
           return undefined;
         }
         let bytes = part.value;
@@ -214,6 +241,15 @@ export const download = async (
         received += bytes.length;
         if (size !== null && received > size) throw notTheResult(`more than its ${size} bytes came`);
         if (received - since >= PROGRESS) tried = 1;
+        if (hasEnd()) {
+          const piece = bytes.slice(-ZIP_END);
+          last.push(piece);
+          kept += piece.length;
+          for (let first = last[0]; first && kept - first.length >= ZIP_END; first = last[0]) {
+            kept -= first.length;
+            last.shift();
+          }
+        }
         return bytes;
       } catch (cause) {
         await reader?.cancel().catch(() => {});
@@ -239,9 +275,12 @@ export const download = async (
     { highWaterMark: 0 },
   );
   const type = first.headers.get("content-type");
-  const isZip = !file && /^application\/zip\b/i.test(type ?? "");
   const unnamed = isZip ? "result.zip" : "result";
   const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
-  const safe = given.split(/[\\/]/).pop();
+  // No disk takes a NUL in a name, and a line break or an escape code would only do harm where it is shown.
+  const safe = given
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\p{Cc}/gu, "");
   return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type, stream, isZip);
 };
