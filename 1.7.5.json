@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.5",
+  "commit": "0825f47a33ac7a02019374dae6df5bb9d34cb237",
+  "files": {
+    "novitora-sdk-1.7.5.tgz": "sha512-FM+VbNdnKNGqvxH4fljJ0+t0/BFigNH6NH53eLm+BHBcq3/paFmrYOS06kpUdIBm7DL5VQ9Hpgi+dWAHNJbPJw=="
+  },
+  "pull_requests": {
+    "24": "a batch waits as long as it is asked to, and an error shows no secret"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:45:02Z",
+  "key": "novitora-2026-1"
+}
