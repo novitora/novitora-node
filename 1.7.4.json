@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.4",
+  "commit": "e965550bfd944d9bd88e5ada62c0fb40cdcd086f",
+  "files": {
+    "novitora-sdk-1.7.4.tgz": "sha512-rNZT0l/EKIlyBigtnRn6ts0kPEIuykbGFxa3ujIFJ2nsBPuOe4M6JmPJ+MuSMVWl7UjpmTEkalqNBrbODRTKWw=="
+  },
+  "pull_requests": {
+    "23": "a result that came in part or packed is not saved as it is"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:38:02Z",
+  "key": "novitora-2026-1"
+}
