@@ -21,6 +21,33 @@ let plainAgent: http.Agent | undefined;
 let secureAgent: https.Agent | undefined;
 let withSystem = false;
 
+/**
+ * Many networks forget a connection that was quiet for some minutes, and tell neither side. What is sent into it gets no
+ * answer, not even an error. So one that was not used for this long is not used again.
+ */
+const QUIET_MS = 20_000;
+/** When each connection was used last. By the clock of the system: another one can stand still while a server sleeps. */
+const used = new WeakMap<object, number>();
+
+const watched = <Agent extends http.Agent>(agent: Agent): Agent => {
+  const keep = agent.keepSocketAlive;
+  // Called when a request is through.
+  agent.keepSocketAlive = (socket) => {
+    used.set(socket, Date.now());
+    return keep.call(agent, socket);
+  };
+  return agent;
+};
+
+/** Closes the connections that nobody uses now, and that were quiet for longer than `ms`. */
+const closeQuiet = (agent: http.Agent, ms: number): void => {
+  for (const sockets of Object.values(agent.freeSockets ?? {}))
+    for (const socket of [...(sockets ?? [])]) {
+      const last = used.get(socket);
+      if (last !== undefined && Math.abs(Date.now() - last) >= ms) socket.destroy();
+    }
+};
+
 /** What Node says when it does not know who signed a certificate. */
 const UNKNOWN_SIGNER = new Set([
   "UNABLE_TO_GET_ISSUER_CERT",
@@ -35,7 +62,7 @@ const useSystemCertificates = (): boolean => {
   if (!withSystem && typeof tls.getCACertificates === "function") {
     withSystem = true;
     const ca = [...tls.getCACertificates("default"), ...tls.getCACertificates("system")];
-    secureAgent = new https.Agent({ ...usual, ca });
+    secureAgent = watched(new https.Agent({ ...usual, ca }));
   }
   return withSystem;
 };
@@ -43,14 +70,16 @@ const useSystemCertificates = (): boolean => {
 const once: FetchLike = (url, { method, headers, body, signal }) =>
   new Promise((resolve, reject) => {
     const secure = url.startsWith("https:");
-    if (secure) secureAgent ??= new https.Agent(usual);
-    else plainAgent ??= new http.Agent(usual as http.AgentOptions);
+    if (secure) secureAgent ??= watched(new https.Agent(usual));
+    else plainAgent ??= watched(new http.Agent(usual as http.AgentOptions));
+    const agent = (secure ? secureAgent : plainAgent) as http.Agent;
+    closeQuiet(agent, QUIET_MS);
     const size = body === undefined ? undefined : typeof body === "string" ? Buffer.byteLength(body) : body.size;
     const sent = { ...headers, ...(size === undefined ? {} : { "content-length": String(size) }) };
     const request = (secure ? https : http).request(url, {
       method,
       headers: sent,
-      agent: secure ? secureAgent : plainAgent,
+      agent,
       ...(signal ? { signal } : {}),
     });
     let answered = false;
@@ -74,7 +103,10 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
     });
     // An answer can come while the body is still on its way (too big, no key). Then the answer is what counts.
     request.on("error", (error) => {
-      if (!answered) reject(error);
+      if (answered) return;
+      // The others can be dead for the same reason, and the next try would take one of them.
+      closeQuiet(agent, 0);
+      reject(error);
     });
     if (body === undefined || typeof body === "string") request.end(body);
     else {

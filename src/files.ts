@@ -3,7 +3,7 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
-import { type RequestOptions, type Transport, uploadKey } from "./transport.js";
+import { jsonOf, type RequestOptions, type Transport, uploadKey } from "./transport.js";
 
 type FileObject = components["schemas"]["FileObject"];
 
@@ -106,8 +106,9 @@ const lastPart = (path: string): string => path.split(/[\\/]/).pop() || "file";
 
 /** What `fetch` got when it did not get the file is no file. */
 const checkAnswer = (value: unknown, field: string): void => {
-  if (typeof Response !== "undefined" && value instanceof Response && !value.ok)
-    throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+  if (typeof Response === "undefined" || !(value instanceof Response)) return;
+  if (!value.ok) throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+  if (value.bodyUsed) throw new NovitoraError(`The Response in \`${field}\` was read already.`);
 };
 
 /** The bytes of a file, with its name. They are read only when they are sent. */
@@ -334,7 +335,7 @@ export const prepareInput = async (
       const here = files.filter((one) => one.field === field);
       if (here.length > 0) for (const { opened } of here) fields.push([field, opened]);
       else if (value !== undefined && value !== null) {
-        fields.push([field, typeof value === "object" ? JSON.stringify(value) : String(value)]);
+        fields.push([field, typeof value === "object" ? jsonOf(value) : String(value)]);
       }
     }
     return { body: await formOf(fields) };

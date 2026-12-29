@@ -7,6 +7,7 @@ import { retryAfterSeconds } from "../src/errors.js";
 import {
   APIConnectionError,
   APIError,
+  APITimeoutError,
   fromPath,
   JobFailedError,
   NotFoundError,
@@ -338,11 +339,60 @@ it("says what calls, with the runtime and the system", async () => {
   );
 });
 
-it("a header that cannot be sent is a slip, not a broken connection", async () => {
-  const { url, seen } = await setup((_, response) => json(response, 200, {}));
-  const novitora = new Novitora({ apiKey: "nvt_live_eu_x", baseURL: url, userAgent: "my\nplugin" });
-  await expect(novitora.account.get()).rejects.toBeInstanceOf(TypeError);
+it("a header that cannot be sent is a slip, not a broken connection, and its value is not shown", async () => {
+  const { url, novitora, seen } = await setup((_, response) => json(response, 200, {}));
+  const make = (more: object) => new Novitora({ apiKey: "nvt_live_eu_x", baseURL: url, ...more });
+  for (const call of [
+    () => make({ headers: { "x-gateway": "hidden\n" } }).account.get(),
+    () => make({ userAgent: "hidden\nplugin" }).account.get(),
+    () => novitora.account.get({ headers: { "x-gateway": "hidden\n" } }),
+  ]) {
+    const error = await call().then(null, (e) => e);
+    expect(error).toBeInstanceOf(NovitoraError);
+    expect(error.message).toMatch(/^The header "(x-gateway|user-agent)" has a character/);
+    expect(inspect(error)).not.toContain("hidden");
+  }
   expect(seen).toHaveLength(0);
+});
+
+it("every slip in a call is an error of ours", async () => {
+  const { url, novitora, seen } = await setup((_, response) => json(response, 200, {}));
+  const circle: Record<string, unknown> = {};
+  circle.circle = circle;
+  const read = new Response("a");
+  await read.text();
+  for (const [slip, words] of [
+    [() => new Novitora({ apiKey: 5 as never, baseURL: url }), "`apiKey` is a text"],
+    [() => new Novitora({ apiKey: (() => 5) as never, baseURL: url }).account.get(), "`apiKey` is a text"],
+    [() => novitora.wait(undefined as never), "wait() takes a job"],
+    [() => novitora.download(null as never), "download() takes a job"],
+    [() => novitora.request("GET", undefined as never), "has to begin with /"],
+    [() => novitora.request(undefined as never, "/v1/jobs"), "The method is a text"],
+    [() => novitora.request("", "/v1/jobs"), "The method is a text"],
+    [() => novitora.account.get({ headers: { "x-trace": undefined as never } }), 'The header "x-trace" has no value'],
+    [() => novitora.start("convert", { ...INPUT, circle } as never), "cannot be sent as JSON"],
+    [() => novitora.start("convert", { file: new Blob(["a"]), to: "pdf", circle } as never), "cannot be sent as JSON"],
+    [() => novitora.start("convert", { file: read, to: "pdf" }), "was read already"],
+  ] as [() => unknown, string][]) {
+    const error = await (async () => slip())().then(null, (e) => e);
+    expect(error).toBeInstanceOf(NovitoraError);
+    expect(error.message).toContain(words);
+  }
+  expect(seen).toHaveLength(0);
+});
+
+it("a broken connection says to where, and what to look at", async () => {
+  const at = (baseURL: string, more: object = {}) =>
+    new Novitora({ apiKey: "nvt_live_eu_x", baseURL, retries: false, ...more }).account.get().then(null, (e) => e);
+  const { url } = await setup(() => {});
+  const { host } = new URL(url);
+  expect((await at("http://localhost:1")).message).toMatch(
+    /^The connection to localhost:1 failed: .*ECONNREFUSED.*HTTPS_PROXY/,
+  );
+  expect((await at("http://nobody.invalid")).message).toMatch(/^The connection to nobody\.invalid failed: .*the name/);
+  const late = await at(url, { timeout: 40 });
+  expect(late).toBeInstanceOf(APITimeoutError);
+  expect(late.message).toBe(`${host} did not answer within 0.04 seconds.`);
 });
 
 it("a web page that comes instead of the API's answer is no answer", async () => {

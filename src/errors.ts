@@ -27,6 +27,8 @@ export class NovitoraError extends Error {
    * stood for a job: make the same call again with this `idempotencyKey`, and it is done and paid once.
    */
   idempotencyKey?: string;
+  /** For programs: the API's word for what went wrong, or the system's when it is about a file, such as `ENOENT`. */
+  code?: string | undefined;
 
   constructor(message?: string, options?: ErrorOptions) {
     super(message, options);
@@ -57,7 +59,7 @@ export class APIError extends NovitoraError {
   /** The HTTP status. */
   readonly status: number;
   /** For programs, such as `unknown_option`. New codes can appear. */
-  readonly code: string | undefined;
+  override readonly code: string | undefined;
   /** The field the error is about. */
   readonly param: string | undefined;
   /** True only when the same request can work later. */
@@ -200,7 +202,7 @@ export class JobFailedError extends NovitoraError {
   override name = "JobFailedError";
   override readonly job: JobObject;
   /** Why, for programs, such as `password_required`. New codes can appear. */
-  readonly code: string;
+  override readonly code: string;
   readonly param: string | undefined;
   /** True only when the same request can work later. */
   readonly retryable: boolean;

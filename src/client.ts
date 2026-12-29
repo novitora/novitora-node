@@ -173,7 +173,8 @@ export class Novitora {
   async wait<Name extends string = string>(job: Job<Name> | string, options: WaitOptions = {}): Promise<Job<Name>> {
     const until = deadline(options.maxWait);
     const known = typeof job === "string" ? undefined : job;
-    const id = typeof job === "string" ? job : job.id;
+    const id = typeof job === "string" ? job : job?.id;
+    if (typeof id !== "string") throw new NovitoraError("wait() takes a job, or its id.");
     return (await this.#wait(known, options, until, id)) as Job<Name>;
   }
 
@@ -192,7 +193,9 @@ export class Novitora {
     call: Pick<CallSpec, "query" | "json"> = {},
     options: RequestOptions = {},
   ): Promise<T> {
-    if (!path.startsWith("/") || path.startsWith("//"))
+    if (typeof method !== "string" || !/^[\w-]+$/.test(method))
+      throw new NovitoraError("The method is a text, such as GET.");
+    if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//"))
       throw new NovitoraError("The path has to begin with /, such as /v1/jobs.");
     const safe = ["GET", "PUT", "DELETE"].includes(method.toUpperCase());
     return this.#client.json<T>(
