@@ -298,6 +298,7 @@ export class Transport {
     const tries = this.repeats(options) ? TRIES : 1;
     const always = call.takesKey || (call.repeat ?? "always") === "always";
     const began = performance.now();
+    let mayBeDone = false; // by a try whose answer got lost
 
     for (let tried = 1; ; tried++) {
       if (options.signal?.aborted) throw new AbortError();
@@ -319,8 +320,8 @@ export class Transport {
         if (own) this.warn(call, response.headers);
         if (response.ok) return await read(response, opened, tried);
         const answer = await readAnswer(response).catch(() => undefined);
-        // The first try deleted it, and its answer got lost.
-        if (response.status === 404 && call.method === "DELETE" && tried > 1) return undefined as T;
+        if (response.status === 404 && call.method === "DELETE" && mayBeDone) return undefined as T;
+        mayBeDone ||= isBroken(response.status);
         const isRefused = didNothing(response.status);
         const wait = retryAfterSeconds(response.headers);
         if (isRefused && call.patient && tries > 1 && wait !== undefined)
@@ -338,6 +339,7 @@ export class Transport {
             ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1000} seconds.`)
             : new APIConnectionError(`The connection to ${host} failed${reasonOf(cause)}`, { cause });
         }
+        mayBeDone = true;
         pause = pauseBefore(tried) as number;
       } finally {
         clearTimeout(timer);

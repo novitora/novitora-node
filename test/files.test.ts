@@ -6,7 +6,7 @@ import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   AbortError,
@@ -368,7 +368,7 @@ it.each([
     const from = Number(request.headers.range?.match(/^bytes=(\d+)-$/)?.[1] ?? 0);
     const isLess = what.includes("less");
     const rest = content.subarray(from, isLess && from > 0 ? from + 70_000 : undefined);
-    const headers: Record<string, string> = { etag: etagOf(content) };
+    const headers: Record<string, string> = { etag: etagOf(content), "content-encoding": "identity, identity" };
     if (from > 0) headers["content-range"] = `bytes ${from}-${from + rest.length - 1}/${content.length}`;
     if (!isLess) headers["content-length"] = String(rest.length);
     response.writeHead(from > 0 ? 206 : 200, headers);
@@ -465,6 +465,51 @@ it.each([
   },
 );
 
+const FIRST = "bytes 0-999/300000";
+it.each([
+  ["goes on when it says how much there is", { ...MARK, "content-range": FIRST }, undefined],
+  ["is no result when nothing says what the rest belongs to", { "content-range": FIRST }, "broke off"],
+  ["is no result when it does not say which part it is", MARK, "another part"],
+  ["is no result when it does not say how much is missing", { ...MARK, "content-range": "bytes 0-999/*" }, "how much"],
+] as [string, Record<string, string>, string | undefined][])(
+  "a part that nobody asked for %s",
+  async (_, headers, message) => {
+    const { novitora, url } = await setup((request, response) => {
+      const from = Number(request.headers.range?.match(/\d+/)?.[0] ?? 0);
+      if (!from) return response.writeHead(206, headers).end(content.subarray(0, 1000));
+      const rest = { ...MARK, "content-range": `bytes ${from}-299999/300000` };
+      return response.writeHead(206, rest).end(content.subarray(from));
+    });
+    const saved = save(novitora.download(result(url) as never), join(folder, "r.pdf"));
+    if (message) {
+      await expect(saved).rejects.toThrow(message);
+      expect(await readdir(folder)).toEqual([]);
+    } else expect((await readFile(await saved)).equals(content)).toBe(true);
+  },
+);
+
+it.each([
+  ["gzip", gzipSync(content), undefined],
+  ["br", brotliCompressSync(content), undefined],
+  ["identity, gzip", gzipSync(content), undefined],
+  ["gzip", gzipSync(content).subarray(0, -12), APIConnectionError],
+  ["compress", content, APIConnectionError],
+] as const)(
+  "an answer that something on the way packed as %s is unpacked, or an error",
+  async (coding, body, error) => {
+    const { novitora, url } = await setup((request, response) => {
+      response.writeHead(200, { "content-encoding": coding });
+      return response.end(request.path.startsWith("/v1/") ? gzipSync('{"id":"job_1"}') : body);
+    });
+    const saved = save(novitora.download(result(url) as never), join(folder, "r.pdf"));
+    if (error) {
+      await expect(saved).rejects.toBeInstanceOf(error);
+      expect(await readdir(folder)).toEqual([]);
+    } else expect((await readFile(await saved)).equals(content)).toBe(true);
+    if (coding === "gzip") expect((await novitora.jobs.get("job_1")).id).toBe("job_1");
+  },
+);
+
 /** A ZIP of one file that is not packed. A big one (ZIP64) has two more records before its last. */
 const zipOf = (inside: Buffer, isBig = false): Buffer => {
   const head = Buffer.alloc(30);
@@ -525,6 +570,19 @@ it.each([false, true])(
     expect(await readdir(folder)).toEqual([]);
   },
 );
+
+it("a ZIP that came packed has to be whole too", async () => {
+  const zip = zipOf(content);
+  const { novitora, url } = await setup((request, response) => {
+    response.writeHead(200, { "content-type": "application/zip", "content-encoding": "gzip" });
+    return response.end(gzipSync(request.path === "/whole" ? zip : zip.subarray(0, 500)));
+  });
+  const load = (path: string) =>
+    novitora.download(job("succeeded", { output_count: 2, download_url: `${url}/${path}` }) as never);
+  expect(zip.equals(await load("whole").then((it) => it.bytes()))).toBe(true);
+  await expect(save(load("half"), join(folder, "a.zip"))).rejects.toThrow("broke off");
+  expect(await readdir(folder)).toEqual([]);
+});
 
 it("a path that ends with / is a folder, and folders that are missing are made", async () => {
   const { novitora, url } = await setup((_, response) => {
