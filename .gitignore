@@ -4,7 +4,7 @@ coverage/
 *.tgz
 .env
 graphify-out/
-release/
+/out/
 # What the frameworks of the tests build
 test/frameworks/next/next-env.d.ts
 test/frameworks/sveltekit/build/

@@ -95,6 +95,7 @@
     "pack:check": "node scripts/pack-check.mjs",
     "runtimes:check": "node scripts/runtimes-check.mjs",
     "frameworks:check": "node test/frameworks/check.mjs",
+    "release:check": "node --test \"scripts/release/*.test.mjs\" && node scripts/release/check-workflows.mjs",
     "headers:write": "node scripts/check-headers.mjs --write",
     "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check",
     "names:check": "node scripts/check-names.mjs"

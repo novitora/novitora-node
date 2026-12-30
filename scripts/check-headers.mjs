@@ -25,7 +25,7 @@ if (typeof spdx !== "string" || !Array.isArray(headerLines) || headerLines.lengt
 
 const rawLines = [`SPDX-License-Identifier: ${spdx}`, ...headerLines];
 const GENERATED_PREFIX = "src/generated/";
-const IGNORE_DIRS = new Set(["node_modules", "dist", "coverage", ".git", ".release", "release"]);
+const IGNORE_DIRS = new Set(["node_modules", "dist", "coverage", ".git", "out"]);
 
 const TARGET_DIRS = [
   { dir: "src", extensions: [".ts"] },

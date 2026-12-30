@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node scripts/set-version.mjs <version> — writes the release version into package.json and
-// src/version.ts before a release is built. semantic-release runs it; nothing commits the result.
+// src/version.ts before a release is built. scripts/release/build.sh runs it; nothing commits the result.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const version = process.argv[2];

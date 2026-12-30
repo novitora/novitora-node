@@ -3,12 +3,13 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: npm run build && node scripts/pack-check.mjs
-// Packs the library as npm would publish it, checks the file list, then installs the tarball into an empty
+//        node scripts/pack-check.mjs <tarball>
+// Packs the library as npm would publish it, or takes the tarball of a release, checks the file list, then installs the tarball into an empty
 // project and loads it through both `import` and `require`. Fails loudly on anything missing or extra.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const fail = (message) => {
   console.error(`pack-check: ${message}`);
@@ -19,7 +20,8 @@ const run = (cmd, args, cwd) =>
 
 const scratch = mkdtempSync(join(tmpdir(), "novitora-pack-"));
 try {
-  const [packed] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", scratch]));
+  const given = process.argv[2] ? [resolve(process.argv[2])] : [];
+  const [packed] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", scratch, ...given]));
   const files = packed.files.map((f) => f.path).sort();
 
   const required = [
