@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.8",
+  "commit": "17480ce4c6a6bd2807dd435a02ead67dc41615cf",
+  "files": {
+    "novitora-sdk-1.7.8.tgz": "sha512-WqaVKh/4hIQK1ehiWQrSQw6zZp1tjiEMAcUa9clKr5G3pzN+MoENFR0q3naScqbRLF4zm9NaSfc3E1k6onwX2w=="
+  },
+  "pull_requests": {
+    "30": "calls and downloads recover in Supabase and older Deno, and types fit strict settings"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T02:08:12Z",
+  "key": "novitora-2026-1"
+}
