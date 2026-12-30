@@ -256,19 +256,21 @@ describe("a body", () => {
       expect(sent).toBeLessThan(20);
       return;
     }
-    const { server, port } = await listen(nodeWebhookHandler({}));
-    const status = await new Promise((resolve, reject) => {
-      const outgoing = call({ port, host: "127.0.0.1", method: "POST" }, (answer) => {
-        resolve(answer.statusCode);
-        outgoing.destroy();
-      });
-      outgoing.on("error", reject);
-      const more = () => {
-        if (sent++ < 11) outgoing.write(big, more);
-      };
-      more();
+    // Asked at the server: the sender may see nothing but a closed door, as on Windows, because it is still sending.
+    const answered = vi.fn();
+    const handler = nodeWebhookHandler({});
+    const { server, port } = await listen(async (request, response) => {
+      await handler(request, response);
+      answered(response.statusCode);
     });
-    expect(status).toBe(413);
+    const outgoing = call({ port, host: "127.0.0.1", method: "POST" });
+    outgoing.on("error", () => {});
+    const more = () => {
+      if (sent++ < 11) outgoing.write(big, more);
+    };
+    more();
+    await vi.waitFor(() => expect(answered.mock.calls).toEqual([[413]]));
+    outgoing.destroy();
     server.closeAllConnections();
     server.close();
   });
