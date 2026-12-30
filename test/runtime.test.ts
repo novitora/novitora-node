@@ -20,16 +20,14 @@ describe.each(["node", "node-main"] as const)("the entry %s", (entry) => {
     "Node.js/22",
     "Node.js/26",
     "Bun/1.5.0",
-    "Deno/2.7.0",
-    "Deno/3.0.1",
     "Mozilla/5.0 (X11; Linux x86_64) Chrome/150.0.0.0 Electron/45.8.2",
     undefined,
   ])("sends through the proxy and with the certificates of the system in %s", async (userAgent) =>
     expect(await sendsWithNode(entry, userAgent)).toBe(true),
   );
 
-  // Their copy of node:http waits for ever after a lost answer, and ends the whole function when a download breaks.
-  it.each(["Deno/2.6.10", "Deno/1.46.3", "Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.84.1)"])(
+  // Only their own `fetch` can be relied on when a call is stopped or its answer gets lost.
+  it.each(["Deno/2.6.10", "Deno/2.9.10", "Deno/3.0.1", "Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.84.1)"])(
     "leaves the sending to the runtime in %s",
     async (userAgent) => expect(await sendsWithNode(entry, userAgent)).toBe(false),
   );
