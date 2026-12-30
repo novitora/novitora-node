@@ -1,0 +1,20 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.9.0",
+  "commit": "4de93e9bff35f4b9d82f39c8159625ef7a382d3f",
+  "files": {
+    "novitora-sdk-1.9.0.tgz": "sha512-Cd6vo2QnVdQUnlkg1B960VG+sArfn54Eij0dc9Wzz++qnuh3U+P4GD7Yw2bdeZnhq7mWUd1acBMwmAhpOzgrJw=="
+  },
+  "pull_requests": {
+    "37": "newer packages for the programs that try the library in web frameworks; nothing of it is in the package",
+    "38": "a request says how the calls before it ended, without names, texts or keys, and it can be switched off",
+    "39": "every webhook event has its signed id, and the end of a job is told from the end of a batch",
+    "40": "a result that a proxy packed on its way is unpacked in Deno too",
+    "10": "a newer formatter and newer types of Node.js, for our own work; in the source only one line break moved"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T11:27:21Z",
+  "key": "novitora-2026-1"
+}
