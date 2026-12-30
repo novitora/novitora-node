@@ -19,7 +19,7 @@ export interface ToolInputs {
   "compress-pdf": Partial<Schemas["CompressPdfInput"]>;
   /** Compress an image */
   "compress-image": Partial<Schemas["CompressImageInput"]>;
-  /** Merge files into one PDF */
+  /** Merge PDF files */
   "merge-pdf": Partial<Schemas["MergePdfInput"]>;
   /** Split a PDF */
   "split-pdf": Partial<Schemas["SplitPdfInput"]>;
@@ -31,11 +31,11 @@ export interface ToolInputs {
   "upscale-image": Partial<Schemas["UpscaleImageInput"]>;
   /** Remove hidden details */
   "remove-metadata": Partial<Schemas["RemoveMetadataInput"]>;
-  /** Delete pages */
+  /** Delete PDF pages */
   "delete-pdf-pages": Partial<Schemas["DeletePdfPagesInput"]>;
   /** Reorder pages */
   "reorder-pdf-pages": Partial<Schemas["ReorderPdfPagesInput"]>;
-  /** Rotate pages */
+  /** Rotate PDF pages */
   "rotate-pdf": Partial<Schemas["RotatePdfInput"]>;
   /** Crop a PDF */
   "crop-pdf": Partial<Schemas["CropPdfInput"]>;
@@ -65,13 +65,13 @@ export interface ToolInputs {
   "edit-metadata": Partial<Schemas["EditMetadataInput"]>;
   /** Compress a video */
   "compress-video": Partial<Schemas["CompressVideoInput"]>;
-  /** Cut, crop, resize, turn, mute or speed up a video */
+  /** Edit a video */
   "edit-video": Partial<Schemas["EditVideoInput"]>;
   /** Add subtitles */
   "add-subtitles": Partial<Schemas["AddSubtitlesInput"]>;
   /** Clean up a recording */
   "clean-audio": Partial<Schemas["CleanAudioInput"]>;
-  /** Read a file's facts */
+  /** Get file details */
   "file-info": Partial<Schemas["FileInfoInput"]>;
   /** Save a web page */
   "capture-webpage": Partial<Schemas["CaptureWebpageInput"]>;
@@ -100,7 +100,7 @@ export interface BatchInputs {
   "compress-pdf": Batch<"compress-pdf", Schemas["CompressPdfBatchInput"]>;
   /** Compress an image: many at once */
   "compress-image": Batch<"compress-image", Schemas["CompressImageBatchInput"]>;
-  /** Merge files into one PDF: many at once */
+  /** Merge PDF files: many at once */
   "merge-pdf": Batch<"merge-pdf", Schemas["MergePdfBatchInput"]>;
   /** Split a PDF: many at once */
   "split-pdf": Batch<"split-pdf", Schemas["SplitPdfBatchInput"]>;
@@ -112,11 +112,11 @@ export interface BatchInputs {
   "upscale-image": Batch<"upscale-image", Schemas["UpscaleImageBatchInput"]>;
   /** Remove hidden details: many at once */
   "remove-metadata": Batch<"remove-metadata", Schemas["RemoveMetadataBatchInput"]>;
-  /** Delete pages: many at once */
+  /** Delete PDF pages: many at once */
   "delete-pdf-pages": Batch<"delete-pdf-pages", Schemas["DeletePdfPagesBatchInput"]>;
   /** Reorder pages: many at once */
   "reorder-pdf-pages": Batch<"reorder-pdf-pages", Schemas["ReorderPdfPagesBatchInput"]>;
-  /** Rotate pages: many at once */
+  /** Rotate PDF pages: many at once */
   "rotate-pdf": Batch<"rotate-pdf", Schemas["RotatePdfBatchInput"]>;
   /** Crop a PDF: many at once */
   "crop-pdf": Batch<"crop-pdf", Schemas["CropPdfBatchInput"]>;
@@ -146,13 +146,13 @@ export interface BatchInputs {
   "edit-metadata": Batch<"edit-metadata", Schemas["EditMetadataBatchInput"]>;
   /** Compress a video: many at once */
   "compress-video": Batch<"compress-video", Schemas["CompressVideoBatchInput"]>;
-  /** Cut, crop, resize, turn, mute or speed up a video: many at once */
+  /** Edit a video: many at once */
   "edit-video": Batch<"edit-video", Schemas["EditVideoBatchInput"]>;
   /** Add subtitles: many at once */
   "add-subtitles": Batch<"add-subtitles", Schemas["AddSubtitlesBatchInput"]>;
   /** Clean up a recording: many at once */
   "clean-audio": Batch<"clean-audio", Schemas["CleanAudioBatchInput"]>;
-  /** Read a file's facts: many at once */
+  /** Get file details: many at once */
   "file-info": Batch<"file-info", Schemas["FileInfoBatchInput"]>;
   /** Save a web page: many at once */
   "capture-webpage": Batch<"capture-webpage", Schemas["CaptureWebpageBatchInput"]>;
