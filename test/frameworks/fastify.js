@@ -8,5 +8,5 @@ app.register(async (hooks) => {
   hooks.addContentTypeParser("application/json", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
   hooks.post("/novitora", nodeWebhookHandler(handlers));
 });
-app.post("/other", async (request) => request.body);
+app.post("/other", async (request) => ({ a: Number(request.body.a) }));
 await app.listen({ port: Number(process.env.PORT), host: "127.0.0.1" });
