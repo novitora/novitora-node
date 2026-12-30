@@ -1,0 +1,14 @@
+{
+  "kind": "try",
+  "package": "@novitora/sdk",
+  "version": "1.7.10",
+  "source": "npm",
+  "files": {
+    "novitora-sdk-1.7.10.tgz": "sha512-IFwiv3dUa0+zvs5lpo+eXV4jVYuzyK3remsTXUKkVwxrJpVZ6GPeT1sBPkYVrfvWy35Lhys672UlVf8WaJv+0Q=="
+  },
+  "result": "green",
+  "says": "",
+  "started_at": "2026-12-30T08:41:48Z",
+  "seconds": 7,
+  "key": "novitora-2026-1"
+}
