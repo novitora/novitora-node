@@ -13,6 +13,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { AbortError, fromPath, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
 import { nodeWebhookHandler, webhookHandler } from "../dist/esm/webhook-handlers.js";
 
@@ -28,6 +29,7 @@ let form;
 let requests = 0;
 const ranges = [];
 let cut;
+let packs = false;
 let silent = 0;
 const server = createServer(async (request, response) => {
   requests++;
@@ -57,6 +59,8 @@ const server = createServer(async (request, response) => {
       received: false,
     }));
     json({ id: "file_1", upload: { headers: {}, parts } });
+  } else if (pathname === "/result" && packs) {
+    response.writeHead(200, { "content-encoding": "gzip" }).end(gzipSync(small));
   } else if (pathname === "/result") {
     // The first answer breaks off when some of it has arrived.
     const from = Number(/^bytes=(\d+)-$/.exec(request.headers.range ?? "")?.[1] ?? 0);
@@ -105,6 +109,9 @@ try {
   assert.ok(ranges.length === 2 && ranges[1] > 0, `the download did not go on where it stopped: ${ranges}`);
   const path = await save(novitora.download(job), `${folder}/results/`);
   assert.equal(hash(await readFile(path)), hash(small), "the result was not saved whole");
+  packs = true; // as something on the way may do, whatever the call asks for
+  const unpacked = await save(novitora.download(job), `${folder}/unpacked/`);
+  assert.equal(hash(await readFile(unpacked)), hash(small), "a result that came packed was not saved as it is");
 
   const before = requests;
   for (const wrong of [join(folder, "missing.bin"), folder]) {
