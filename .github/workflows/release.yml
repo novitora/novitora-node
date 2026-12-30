@@ -6,6 +6,7 @@ name: Release
 #   plan       reads the commits and works out the number and the notes. It may only read.
 #   tests      all of ci.yml for this commit, on every version of Node.js and every system.
 #   build      makes the package in a closed container, with no key, no right to write and no cache.
+#   everywhere tries that packed file in every place we name, including macOS, Windows and big files.
 #   hand-over  puts exactly that package into npm's waiting room. It proves with its identity who it is, and runs no
 #              package of others. npm takes nothing else from here.
 #
@@ -100,9 +101,23 @@ jobs:
         if: inputs.broken != 'cannot-be-imported'
         run: node scripts/pack-check.mjs "out/novitora-sdk-$VERSION.tgz"
 
+  everywhere:
+    name: Everywhere
+    needs: [plan, build]
+    if: needs.plan.outputs.version != '' && inputs.broken != 'cannot-be-imported'
+    uses: novitora/novitora-test-server/.github/workflows/everywhere.yml@29828e3ea93a06fb0473a34c8d3e26a61926e1cf # zizmor: ignore[stale-action-refs]
+    permissions:
+      contents: read
+    with:
+      package: node
+      artifact: package
+      long: true
+      commit: 29828e3ea93a06fb0473a34c8d3e26a61926e1cf
+
   hand-over:
     name: Hand over ${{ needs.plan.outputs.version }}
-    needs: [plan, tests, build]
+    needs: [plan, tests, build, everywhere]
+    if: "!cancelled() && needs.plan.result == 'success' && needs.tests.result == 'success' && needs.build.result == 'success' && (needs.everywhere.result == 'success' || (inputs.trial && inputs.broken == 'cannot-be-imported' && needs.everywhere.result == 'skipped'))"
     runs-on: ubuntu-latest
     # npm trusts exactly this workflow file and this environment, which admits only main, and only for its waiting room.
     environment: npm
