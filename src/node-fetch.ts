@@ -95,13 +95,14 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
     const agent = (secure ? secureAgent : plainAgent) as http.Agent;
     closeQuiet(agent, QUIET_MS);
     const size = body === undefined ? undefined : typeof body === "string" ? Buffer.byteLength(body) : body.size;
-    const sent = { ...headers, ...(size === undefined ? {} : { "content-length": String(size) }) };
     const request = (secure ? https : http).request(url, {
       method,
-      headers: sent,
       agent,
       ...(signal ? { signal } : {}),
     });
+    // Not among the options above: with NODE_DEBUG=net Node.js prints those, and the key would stand in the log.
+    for (const [name, value] of Object.entries(headers)) request.setHeader(name, value);
+    if (size !== undefined) request.setHeader("content-length", size);
     let answered = false;
     request.once("response", (message) => {
       answered = true;

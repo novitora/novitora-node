@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { oneLine, textIn } from "./clean.js";
 import type { components } from "./generated/openapi.js";
 
 type ErrorDetail = components["schemas"]["ErrorDetail"];
@@ -31,7 +32,8 @@ export class NovitoraError extends Error {
   code?: string | undefined;
 
   constructor(message?: string, options?: ErrorOptions) {
-    super(message, options);
+    // Some of its words can come from somebody else: from a server, or from the name of a file.
+    super(message === undefined ? undefined : oneLine(String(message)), options);
     const kinds: string[] = [];
     for (let one = new.target as unknown as Kind | null; one?.kind; one = Object.getPrototypeOf(one))
       if (Object.hasOwn(one, "kind")) kinds.push(one.kind);
@@ -91,7 +93,8 @@ export class APIError extends NovitoraError {
   constructor(status: number, body: unknown, headers: Headers) {
     const detail = detailOf(body);
     super(
-      detail?.message ?? `The API answered ${status}${typeof body === "string" && body ? `: ${quoted(body)}` : ""}`,
+      textIn(detail?.message) ??
+        `The API answered ${status}${typeof body === "string" && body ? `: ${quoted(body)}` : ""}`,
     );
     this.status = status;
     this.body = body;
@@ -99,11 +102,11 @@ export class APIError extends NovitoraError {
     // Not in a log of the error: a redirect names its target there, and who knows what a strange answer holds?
     Object.defineProperty(this, "headers", { enumerable: false });
     if (!detail) Object.defineProperty(this, "body", { enumerable: false });
-    this.code = detail?.code;
-    this.param = detail?.param ?? undefined;
-    this.retryable = detail?.retryable ?? (didNothing(status) || isBroken(status));
-    this.docsUrl = detail?.docs_url ?? undefined;
-    this.requestId = detail?.request_id ?? headers.get("request-id") ?? headers.get("cf-ray") ?? undefined;
+    this.code = textIn(detail?.code);
+    this.param = textIn(detail?.param);
+    this.retryable = typeof detail?.retryable === "boolean" ? detail.retryable : didNothing(status) || isBroken(status);
+    this.docsUrl = textIn(detail?.docs_url);
+    this.requestId = textIn(detail?.request_id) ?? textIn(headers.get("request-id") ?? headers.get("cf-ray"));
     this.retryAfter = retryAfterSeconds(headers);
   }
 
@@ -224,10 +227,10 @@ export class JobFailedError extends NovitoraError {
   readonly retryable: boolean;
 
   constructor(job: JobObject) {
-    super(job.error?.message ?? `The job ${job.id} ended as ${job.status}.`);
+    super(textIn(job.error?.message) ?? `The job ${job.id} ended as ${job.status}.`);
     this.job = job;
-    this.code = job.error?.code ?? (job.status === "canceled" ? "job_canceled" : "unknown");
-    this.param = job.error?.param ?? undefined;
+    this.code = textIn(job.error?.code) ?? (job.status === "canceled" ? "job_canceled" : "unknown");
+    this.param = textIn(job.error?.param);
     this.retryable = job.error?.retryable ?? false;
   }
 }

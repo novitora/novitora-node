@@ -3,7 +3,7 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { randomBytes } from "node:crypto";
 import { createWriteStream, openAsBlob } from "node:fs";
-import { access, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { access, chmod, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -107,7 +107,10 @@ export const save = async (result: Download | Promise<Download>, path: string): 
     if (there && !there.isFile()) throw new NovitoraError(`${JSON.stringify(target)} is not a file, perhaps a folder.`);
     await mkdir(dirname(target), { recursive: true });
     const source = Readable.fromWeb(download.stream as unknown as NodeReadableStream);
-    await pipeline(source, createWriteStream(partial, { flags: "wx" }));
+    // What only its owner could read stays so, from the first byte on.
+    const mode = there && there.mode & 0o777;
+    await pipeline(source, createWriteStream(partial, { flags: "wx", ...(mode === undefined ? {} : { mode }) }));
+    if (mode !== undefined) await chmod(partial, mode);
     await rename(partial, target);
   } catch (error) {
     await download.stream.cancel().catch(() => {}); // when nothing has read it yet; otherwise it is closed already

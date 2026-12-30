@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { NovitoraError } from "./errors.js";
 import type { CallSpec, RequestOptions, Transport } from "./transport.js";
 
 /** One page of a list, as the API sends it. */
@@ -36,9 +37,13 @@ export class Pages<T> implements AsyncIterable<T>, PromiseLike<Page<T>> {
 
   async *[Symbol.asyncIterator](): AsyncIterator<T> {
     let page = await this.#load();
+    const seen = new Set<string>();
     for (;;) {
       yield* page.data;
       if (!page.next_cursor) return;
+      // It would go on for ever.
+      if (seen.has(page.next_cursor)) throw new NovitoraError("The list leads to the same page again.");
+      seen.add(page.next_cursor);
       page = await this.#load(page.next_cursor);
     }
   }

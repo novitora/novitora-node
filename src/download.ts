@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { safeName } from "./clean.js";
 import { AbortError, APIConnectionError, APIError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
 import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
@@ -98,7 +99,7 @@ const placeOf = async (
     const batch = thing as Schemas["Batch"];
     // Without a link the API says why: the batch has not ended, or it has no ZIP.
     const call: CallSpec = batch.download_url
-      ? { method: "GET", path: batch.download_url, auth: false }
+      ? { method: "GET", path: client.link(batch.download_url), auth: false }
       : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
     return { call, file: undefined };
   }
@@ -110,13 +111,13 @@ const placeOf = async (
     }
     const results = job.outputs.filter((file) => file.label === null);
     const call: CallSpec = job.download_url
-      ? { method: "GET", path: job.download_url, auth: false }
+      ? { method: "GET", path: client.link(job.download_url), auth: false }
       : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
     return { call, file: results.length === 1 ? results[0] : undefined };
   }
   const file = thing as Schemas["FileObject"];
   const call: CallSpec = file.url
-    ? { method: "GET", path: file.url, auth: false }
+    ? { method: "GET", path: client.link(file.url), auth: false }
     : { method: "GET", path: `/v1/files/${segment(file.id)}/content` };
   return { call, file };
 };
@@ -316,10 +317,5 @@ const begin = async (
   const type = first.headers.get("content-type");
   const unnamed = isZip ? "result.zip" : "result";
   const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
-  // No disk takes a NUL in a name, and a line break or an escape code would only do harm where it is shown.
-  const safe = given
-    .split(/[\\/]/)
-    .pop()
-    ?.replace(/\p{Cc}/gu, "");
-  return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type, stream, isZip);
+  return new Download(safeName(String(given), unnamed), size, type, stream, isZip);
 };
