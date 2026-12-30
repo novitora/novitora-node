@@ -27,6 +27,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
 - **A batch is JSON only,** so its files are sent first, a few at a time. What is wrong with a file fails only its own job:
   never make it an exception, and an empty file goes inside the call because the API refuses it on its own.
 - **Nothing prints the key:** it stands in a `#private` field, and no message quotes it.
+- **What comes from outside goes through `src/clean.ts`:** a text into an error with `oneLine()`, a name onto a disk with
+  `safeName()`. A link from an answer goes through `Transport.link()`, and an answer is read only with `Transport.text()`,
+  which stops at 64 MB.
 - **Text is never a path.** `file` takes links and ids as text; a file of the disk only through `fromPath()`. Otherwise
   an address from a stranger could send a server's own files.
 - **The key goes to `baseURL` only,** never along a redirect, to an upload address or to a result link.

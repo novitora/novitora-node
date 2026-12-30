@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { oneLine } from "./clean.js";
 import {
   AbortError,
   APIConnectionError,
@@ -24,13 +25,15 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
 /** Three tries in all, and only here: nothing below repeats as well. */
 export const TRIES = 3;
 /** A longer pause goes to the caller: a daily limit can ask for hours. */
-const LONGEST_PAUSE_SECONDS = 60;
+export const LONGEST_PAUSE_SECONDS = 60;
 /** One request gets the first two. Waiting for a job goes on through a longer break, with all of them. */
 const PAUSES_SECONDS = [1, 4, 8, 15, 30];
 /** How long the library goes on where giving up costs more than waiting: for a job that runs, or `patient` below. */
 export const PATIENCE_MS = 5 * 60_000;
 /** Slower than this and an upload counts as stuck. It is what the API allows: we never give up before it does. */
 const SLOWEST_BYTES_PER_MS = 16;
+/** No answer of the API is nearly as big: files come as downloads. Without an end, one would fill the memory. */
+const LARGEST_ANSWER = 64 * 1024 * 1024;
 /** What was said to be outdated. Once in a program's life, however many clients it makes. */
 const warned = new Set<string>();
 
@@ -120,10 +123,14 @@ const ADDRESS = /^https?:\/\/(\[[^\]/]+\]|[^/?#@:\s]+)(:\d+)?(\/[^?#\s]*)?$/i;
 
 /** One part of an address. */
 export const segment = (value: string): string => {
-  if (typeof value !== "string" || !value || value === "." || value === "..") {
-    throw new NovitoraError(`This is not an id or a name: ${JSON.stringify(value)}`);
+  if (typeof value === "string" && value && value !== "." && value !== "..") {
+    try {
+      return encodeURIComponent(value);
+    } catch {
+      // Half a letter, which no address can hold.
+    }
   }
-  return encodeURIComponent(value);
+  throw new NovitoraError(`This is not an id or a name: ${JSON.stringify(value)}`);
 };
 
 export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
@@ -133,10 +140,13 @@ export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
       clearTimeout(timer);
       reject(new AbortError());
     };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", stop);
-      resolve();
-    }, ms);
+    const timer = setTimeout(
+      () => {
+        signal?.removeEventListener("abort", stop);
+        resolve();
+      },
+      Math.min(ms, LONGEST_TIMER_MS),
+    );
     signal?.addEventListener("abort", stop, { once: true });
   });
 
@@ -179,6 +189,9 @@ export class Transport {
   // Really private: whoever prints the client must not print the key.
   readonly #apiKey: ClientOptions["apiKey"];
   readonly #headers: Record<string, string>;
+  /** The key that was sent last, so that it is never repeated from an answer. */
+  /** The last keys that went out, the newest first: a function can give another one each time. */
+  #sent: string[] = [];
   private readonly timeout: number;
   private readonly retries: boolean;
   private readonly fetch: FetchLike;
@@ -243,7 +256,79 @@ export class Transport {
       );
     }
     if (key !== given) this.checkKey(key);
+    this.#sent = [key, ...this.#sent.filter((one) => one !== key)].slice(0, 100);
     return key;
+  }
+
+  /**
+   * The address of an upload or a result, as the API gave it. Whoever knows it has the file, so no error quotes it. One
+   * with plain http counts too: an API in a network of its own can have a storage like that.
+   */
+  link(given: unknown): string {
+    if (typeof given === "string") {
+      try {
+        const whole = WHOLE_ADDRESS.test(given);
+        const { href, username, password } = new URL(whole ? given : this.baseURL + given);
+        // One of the API's own begins with a slash, and leads to no place above the API.
+        const isInside = /^\/(?!\/)/.test(given) && href.startsWith(new URL(`${this.baseURL}/`).href);
+        if (whole ? !username && !password : isInside) return given;
+      } catch {
+        // Said below.
+      }
+    }
+    throw new NovitoraError("The API gave an address for a file that cannot be used.");
+  }
+
+  /** The text of an answer. A server that shows what it was sent would show the key as well. */
+  private async text(response: Response): Promise<string> {
+    // A `fetch` of the caller's may bring no body, or one that is no stream of the web.
+    const reader = response.body?.getReader?.();
+    if (!reader) return this.hide(await response.text());
+    const decoder = new TextDecoder();
+    let text = "";
+    for (let size = 0; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > LARGEST_ANSWER) {
+        await reader.cancel().catch(() => {});
+        throw new APIConnectionError("An answer came that is too big to be the API's.");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return this.hide(text + decoder.decode());
+  }
+
+  private hide(text: string): string {
+    return this.#sent.reduce((rest, key) => (key.length < 8 ? rest : rest.replaceAll(key, "[API key]")), text);
+  }
+
+  /** The body of an error: JSON when it can be read as that, text otherwise. */
+  private async readAnswer(response: Response): Promise<unknown> {
+    const text = await this.text(response);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text || undefined;
+    }
+  }
+
+  /**
+   * The API answers with an object, or where it has nothing to say, as after a DELETE, with 204 and nothing. Anything
+   * else comes from something in between, such as the sign-in page of a network, and nobody knows whether the request
+   * ever got there.
+   */
+  async readObject(response: Response, mayBeEmpty = false): Promise<unknown> {
+    const text = await this.text(response);
+    if (response.status === 204 && mayBeEmpty) return undefined;
+    let answer: unknown;
+    try {
+      answer = JSON.parse(text);
+    } catch {
+      // Said below.
+    }
+    if (typeof answer === "object" && answer !== null && !Array.isArray(answer)) return answer;
+    throw new Error(`this came instead of the API's answer: ${quoted(text)}`);
   }
 
   /** False when the caller has switched repeats off. */
@@ -325,7 +410,7 @@ export class Transport {
         });
         if (own) this.warn(call, response.headers);
         if (response.ok) return await read(response, opened, tried);
-        const answer = await readAnswer(response).catch(() => undefined);
+        const answer = await this.readAnswer(response).catch(() => undefined);
         if (response.status === 404 && call.method === "DELETE" && mayBeDone) return undefined as T;
         mayBeDone ||= isBroken(response.status);
         const isRefused = didNothing(response.status);
@@ -361,8 +446,8 @@ export class Transport {
   json<T>(call: CallSpec, options: RequestOptions = {}): Promise<T> {
     return this.send(call, options, async (response) => {
       // A part of an upload goes to a storage, whose answer has nothing for us.
-      if (WHOLE_ADDRESS.test(call.path)) await response.text();
-      else return (await readObject(response, call.mayBeEmpty ?? call.method === "DELETE")) as T;
+      if (WHOLE_ADDRESS.test(call.path)) await this.text(response);
+      else return (await this.readObject(response, call.mayBeEmpty ?? call.method === "DELETE")) as T;
       return undefined as T;
     });
   }
@@ -379,8 +464,10 @@ export class Transport {
     warned.add(thing);
     const end = headers.get("sunset");
     console.warn(
-      `Novitora: something in ${kind} is outdated${end ? ` and stops working on ${end}` : ""}. See ${page}. ` +
-        `It was sent by ${this.userAgent}.`,
+      oneLine(
+        `Novitora: something in ${kind} is outdated${end ? ` and stops working on ${end}` : ""}. See ${page}. ` +
+          `It was sent by ${this.userAgent}.`,
+      ),
     );
   }
 }
@@ -390,34 +477,6 @@ const lower = (all: (Record<string, string> | undefined)[]): Record<string, stri
   Object.fromEntries(
     all.flatMap((one) => Object.entries(one ?? {})).map(([name, value]) => [name.toLowerCase(), value]),
   );
-
-/** The body of an error: JSON when it can be read as that, text otherwise. */
-const readAnswer = async (response: Response): Promise<unknown> => {
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text || undefined;
-  }
-};
-
-/**
- * The API answers with an object, or where it has nothing to say, as after a DELETE, with 204 and nothing. Anything else
- * comes from something in between, such as the sign-in page of a network, and nobody knows whether the request ever got
- * there.
- */
-export const readObject = async (response: Response, mayBeEmpty = false): Promise<unknown> => {
-  const text = await response.text();
-  if (response.status === 204 && mayBeEmpty) return undefined;
-  let answer: unknown;
-  try {
-    answer = JSON.parse(text);
-  } catch {
-    // Said below.
-  }
-  if (typeof answer === "object" && answer !== null && !Array.isArray(answer)) return answer;
-  throw new Error(`this came instead of the API's answer: ${quoted(text)}`);
-};
 
 /** What to look at, for the faults that are not on our side. */
 const ADVICE: [codes: RegExp, advice: string][] = [
