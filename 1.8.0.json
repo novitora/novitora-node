@@ -1,0 +1,25 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.8.0",
+  "commit": "cc451e30a19ac403611ee02991ae20eecd6f04b4",
+  "files": {
+    "novitora-sdk-1.8.0.tgz": "sha512-HUjda25ub52+x6glqyreT+I9as4mGxSuOGLfg6LbZIpkYD0jGo9YWLCy2VRYIOXeYiIXPOGEpmEjhQuZufs7UA=="
+  },
+  "pull_requests": {
+    "25": "the package is built in a closed container, apart from the tools that release it",
+    "33": "a version waits until we say yes outside GitHub",
+    "26": "ready handlers for our webhooks, as a new entry of the package, called webhooks"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/dependabot.yml",
+    ".github/workflows/actions.lock",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/security.yml",
+    ".github/workflows/spec-drift.yml"
+  ],
+  "signed_at": "2026-12-30T09:13:12Z",
+  "key": "novitora-2026-1"
+}
