@@ -327,6 +327,7 @@ new Novitora({
   baseURL: "https://gateway.example.com/novitora", // or NOVITORA_BASE_URL
   timeout: 60_000, // one request, in milliseconds
   retries: false, // never send anything twice
+  telemetry: false, // see below
 });
 ```
 
@@ -335,6 +336,22 @@ you. What a batch sends waits as long as the API says that the minute is full, f
 job or a batch goes on through a break of five minutes, or for as long as `maxWait` says. In Node.js the library
 uses `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and the certificates of the system. A `baseURL` with `http://` sends the key
 and the files unencrypted: that is for a test, or for your own network.
+
+## What a request tells us
+
+The library calls Novitora only when your program does. With a request it says:
+
+- **Who asks:** the library and its version, the version of Node.js, the system and the processor, as in
+  `User-Agent: novitora-node/1.9.0 (Node.js/24.4.0; linux x64)`, and from the second try on which one it is, in
+  `Novitora-Attempt`.
+- **How your calls before it ended:** for a start, an upload, a wait or a download, and for any other call without an
+  answer, whether it went well, was refused, ran out of time, broke off, came damaged or was stopped, after how many
+  milliseconds, and the id of our answer. It stands in one header:
+  `Novitora-Last-Call: start;end=ok;ms=412;id=req_5tK2vN8qLwYb, download;end=broken;ms=5310`.
+
+So we see when a version of the library fails for its users, also where the request did not reach us. No file name,
+address, text or key is in it. It goes to the API alone, not to the addresses of uploads and results, and a web page
+sends none of it. `telemetry: false` switches the second part off.
 
 ## Support
 
