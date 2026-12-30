@@ -167,9 +167,15 @@ const denoFetch: FetchLike = async (url, init) => {
   const response = await fetch(url, init);
   const encoding = response.headers.get("content-encoding");
   if (!init.headers["accept-encoding"] || !encoding || !response.body) return response;
-  const bytes = unpacked(Readable.fromWeb(response.body as NodeReadableStream), encoding);
-  const { status, statusText, headers } = response;
-  return new Response(Readable.toWeb(bytes) as unknown as ReadableStream<Uint8Array>, { status, statusText, headers });
+  const packed = Readable.fromWeb(response.body as NodeReadableStream);
+  try {
+    const bytes = Readable.toWeb(unpacked(packed, encoding)) as unknown as ReadableStream<Uint8Array>;
+    const { status, statusText, headers } = response;
+    return new Response(bytes, { status, statusText, headers });
+  } catch (error) {
+    packed.destroy(); // nobody can unpack it, and it would stay open
+    throw error;
+  }
 };
 
 /**
