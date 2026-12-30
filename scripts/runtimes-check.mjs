@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AbortError, fromPath, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
+import { nodeWebhookHandler, webhookHandler } from "../dist/esm/webhook-handlers.js";
 
 if (globalThis.Deno) delete globalThis.Buffer; // Supabase is a Deno without it
 const MB = 1024 * 1024;
@@ -124,6 +125,29 @@ try {
   const headers = { "webhook-id": "msg_1", "webhook-timestamp": `${time}`, "webhook-signature": `v1,${signature}` };
   const event = await verifyWebhook(body, headers, { secret: `whsec_${secret.toString("base64")}` });
   assert.equal(event.id, "evt_1");
+
+  const ran = [];
+  const handlers = { "job.succeeded": (_, { id }) => ran.push(id) };
+  const options = { secret: `whsec_${secret.toString("base64")}` };
+  const web = webhookHandler(handlers, options);
+  const hooks = createServer(nodeWebhookHandler(handlers, options));
+  await new Promise((resolve) => hooks.listen(0, "127.0.0.1", resolve));
+  const send = { method: "POST", headers, body };
+  const answers = [];
+  for (let i = 0; i < 2; i++) {
+    answers.push((await web(new Request("http://localhost/", send))).status);
+    answers.push((await fetch(`http://127.0.0.1:${hooks.address().port}/`, send)).status);
+  }
+  hooks.closeAllConnections();
+  hooks.close();
+  assert.deepEqual(
+    [answers, ran],
+    [
+      [200, 200, 200, 200],
+      ["evt_1", "evt_1"],
+    ],
+    "a webhook did not run once in each handler",
+  );
 } finally {
   await rm(folder, { recursive: true, force: true });
   server.closeAllConnections();

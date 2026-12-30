@@ -38,7 +38,7 @@ const namesOf = (read) => {
     ...table.options.map((one) => `option ${one}`),
     ...Object.values(table.calls).filter(Boolean),
   ];
-  for (const file of ["src/index.ts", "src/node.ts"]) {
+  for (const file of ["src/index.ts", "src/node.ts", "src/webhook-handlers.ts"]) {
     for (const [, list] of (read(file) ?? "").matchAll(/export (?:type )?\{([^}]*)\}/g))
       names.push(
         ...list
@@ -51,7 +51,7 @@ const namesOf = (read) => {
           )
           .filter(Boolean),
       );
-    for (const [, one] of (read(file) ?? "").matchAll(/export const (\w+)/g)) names.push(one);
+    for (const [, one] of (read(file) ?? "").matchAll(/^export const (\w+)/gm)) names.push(one);
   }
   const spec = JSON.parse(read("openapi/openapi.json"));
   for (const [path, { post }] of Object.entries(spec.paths)) {

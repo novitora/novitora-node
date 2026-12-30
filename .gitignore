@@ -5,3 +5,7 @@ coverage/
 .env
 graphify-out/
 /out/
+# What the frameworks of the tests build
+test/frameworks/next/next-env.d.ts
+test/frameworks/sveltekit/build/
+test/frameworks/astro/.astro/

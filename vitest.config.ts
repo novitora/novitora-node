@@ -5,5 +5,5 @@ import { defineConfig } from "vitest/config";
 
 // On a busy machine a test that starts servers or programs takes a while.
 export default defineConfig({
-  test: { include: ["test/**/*.test.ts"], exclude: ["test/live/**"], testTimeout: 60_000 },
+  test: { include: ["test/**/*.test.ts"], exclude: ["test/live/**", "test/frameworks/**"], testTimeout: 60_000 },
 });

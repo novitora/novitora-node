@@ -37,6 +37,7 @@ describe("the made-up browser of Jest", () => {
   it("has no TextEncoder, and the library loads there", async () => {
     vi.stubGlobal("TextEncoder", undefined);
     expect((await import("../src/node-main.js")).Novitora).toBeTypeOf("function");
+    expect((await import("../src/webhook-handlers.js")).nodeWebhookHandler).toBeTypeOf("function");
   });
 
   it("has no fetch either, and the library says so", async () => {

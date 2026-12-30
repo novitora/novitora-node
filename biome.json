@@ -1,6 +1,20 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
-  "files": { "includes": ["**", "!dist", "!coverage", "!out", "!openapi", "!src/generated", "!docs"] },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!coverage",
+      "!out",
+      "!openapi",
+      "!src/generated",
+      "!docs",
+      "!test/frameworks/**/.*",
+      "!test/frameworks/**/build",
+      "!**/node_modules",
+      "!**/next-env.d.ts"
+    ]
+  },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "linter": { "rules": { "preset": "recommended" } },
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
