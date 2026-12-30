@@ -49,7 +49,8 @@ describe("a request says how the calls before it ended", () => {
       await new Promise((resolve) => response.on("close", resolve));
     });
     const file = "https://example.com/secret-name.pdf?token=secret";
-    await expect(novitora.start("convert", { file, to: "pdf" }, { timeout: 100, retries: false })).rejects.toThrow();
+    // Long enough for a slow machine: the request has to get there before its time is over.
+    await expect(novitora.start("convert", { file, to: "pdf" }, { timeout: 450, retries: false })).rejects.toThrow();
     const link = `${files.url}/secret-name.pdf?token=secret`;
     const done = job("succeeded", { download_url: link, output_count: 1 });
     await expect((await novitora.download(done as never, { retries: false })).bytes()).rejects.toThrow();

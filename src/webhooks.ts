@@ -20,7 +20,11 @@ export interface VerifyWebhookOptions {
   publicKeys?: string | readonly string[] | undefined;
   /** Goes with `publicKeys`: the webhook's id, or `webhook_endpoint_id` of `account.get()` for a job's own `webhook_url`. */
   endpointId?: string | undefined;
-  /** Seconds the call may be old, or early, 0 or more. 300 when left out. */
+  /**
+   * Seconds the call may be old, or early, 0 or more. 300 when left out, and that fits every call: each try is signed
+   * with the time it goes out, also one that comes hours later or by hand. With more, somebody who has seen an old call
+   * can send it to you again.
+   */
   tolerance?: number | undefined;
   /** The time in Unix seconds, for tests. */
   now?: number | undefined;
