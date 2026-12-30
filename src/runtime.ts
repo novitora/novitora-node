@@ -24,6 +24,15 @@ export const runtime: { fetch: FetchLike | undefined } = {
 /** Such as `Node.js/26`, `Cloudflare-Workers` or the long text of a browser, and empty where nobody says. */
 const agent = (): string => (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ?? "";
 
+/**
+ * True in Deno before 2.7, and in Supabase, which is made of 2.1. In their copy of `node:http` a call whose answer gets
+ * lost waits for ever, and a download that breaks ends the whole function.
+ */
+export const losesBrokenConnections = (): boolean => {
+  const [, first, second] = /^Deno\/(\d+)\.(\d+)/.exec(agent()) ?? [];
+  return first !== undefined && (Number(first) < 2 || (Number(first) === 2 && Number(second) < 7));
+};
+
 /** True inside a web page or a web worker, where every visitor can read what the code holds. */
 export const inWebPage = (): boolean => {
   const scope = globalThis as { document?: unknown; window?: unknown; WorkerGlobalScope?: unknown };

@@ -9,7 +9,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import * as tls from "node:tls";
 import * as zlib from "node:zlib";
 import { NovitoraError } from "./errors.js";
-import type { FetchLike } from "./runtime.js";
+import { type FetchLike, losesBrokenConnections, runtime } from "./runtime.js";
 
 // Company networks send everything through a proxy, and many open the encryption with a certificate that only the
 // system knows. Node's own `fetch` sees neither unless the program is started with special switches. This one takes the
@@ -153,4 +153,12 @@ export const nodeFetch: FetchLike = async (url, init) => {
     if (!knewSystem && code && UNKNOWN_SIGNER.has(code) && useSystemCertificates()) return once(url, init);
     throw error;
   }
+};
+
+/**
+ * Makes `nodeFetch` the one that the library sends with, where `node:http` can be trusted. And where an answer can be made
+ * at all: the made-up browser of Jest has no `Response`, and there the library says that it needs a `fetch`.
+ */
+export const sendWithNode = (): void => {
+  if (!losesBrokenConnections() && typeof Response === "function") runtime.fetch = nodeFetch;
 };

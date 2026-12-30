@@ -42,33 +42,33 @@ export interface ClientOptions {
    * Your API key, or a function that gives one when it is needed (for a pass or an app sign-in that is renewed).
    * `NOVITORA_API_KEY` from the environment when left out. `null` for the calls that need none.
    */
-  apiKey?: string | null | (() => string | Promise<string>);
+  apiKey?: string | null | (() => string | Promise<string>) | undefined;
   /** Another address, for a proxy or a test. It may have a path. `NOVITORA_BASE_URL`, then `https://api.novitora.com`. */
-  baseURL?: string;
+  baseURL?: string | undefined;
   /** Milliseconds one request may take, more than 0: 60 seconds. Uploads get more by their size, waiting calls their own. */
-  timeout?: number;
+  timeout?: number | undefined;
   /** `false` never sends a request twice. Three tries in all when left out. */
-  retries?: boolean;
+  retries?: boolean | undefined;
   /** Another `fetch`, for tests or a connection of your own. */
-  fetch?: FetchLike;
+  fetch?: FetchLike | undefined;
   /** Headers for every request to the API. */
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | undefined;
   /** Your product's name and version, such as `my-plugin/1.2.0`. It stands before ours in `User-Agent`. */
-  userAgent?: string;
+  userAgent?: string | undefined;
   /** Allows an API key in a web page. Leave it off: every visitor could copy it. Give the page a pass instead. */
-  dangerouslyAllowBrowser?: boolean;
+  dangerouslyAllowBrowser?: boolean | undefined;
 }
 
 export interface RequestOptions {
   /** Stops the request. A job that has started goes on. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** Milliseconds this request may take. */
-  timeout?: number;
+  timeout?: number | undefined;
   /** `false` never sends this request twice. */
-  retries?: boolean;
+  retries?: boolean | undefined;
   /** Names this piece of work, so that a repeat never does it twice. A new one for each call when left out. */
-  idempotencyKey?: string;
-  headers?: Record<string, string>;
+  idempotencyKey?: string | undefined;
+  headers?: Record<string, string> | undefined;
 }
 
 const CLIENT_OPTIONS = {
@@ -97,10 +97,10 @@ export interface CallSpec {
   method: string;
   /** A path on the API's address, or the whole address of an upload or a result, which never gets the key. */
   path: string;
-  query?: object;
+  query?: object | undefined;
   json?: unknown;
   body?: Blob;
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | undefined;
   /** False for calls that need no key. */
   auth?: boolean;
   /** The call takes a repeat key, so it can always be sent again. */

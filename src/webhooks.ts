@@ -15,15 +15,15 @@ export type WebhookEvent<Data = Schemas["Job"]> = Schemas["WebhookEvent"] & { da
 
 export interface VerifyWebhookOptions {
   /** The webhook's secret (`whsec_…`), or several while you change it. */
-  secret?: string | readonly string[];
+  secret?: string | readonly string[] | undefined;
   /** Instead of a secret: the list in `(await webhooks.publicKeys()).public_keys`. One that fits is enough. */
-  publicKeys?: string | readonly string[];
+  publicKeys?: string | readonly string[] | undefined;
   /** Goes with `publicKeys`: the webhook's id, or `webhook_endpoint_id` of `account.get()` for a job's own `webhook_url`. */
-  endpointId?: string;
+  endpointId?: string | undefined;
   /** Seconds the call may be old, or early, 0 or more. 300 when left out. */
-  tolerance?: number;
+  tolerance?: number | undefined;
   /** The time in Unix seconds, for tests. */
-  now?: number;
+  now?: number | undefined;
 }
 
 const OPTIONS = {
@@ -40,7 +40,8 @@ export type WebhookHeaders =
   | Record<string, string | readonly string[] | undefined>;
 
 const MOST_SIGNATURES = 20;
-const encoder = new TextEncoder();
+/** Made when it is needed: the made-up browser of Jest has none, and the library has to load there. */
+const encode = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
 
 const headerIn = (headers: WebhookHeaders, name: string): string => {
   let value: unknown;
@@ -53,7 +54,7 @@ const headerIn = (headers: WebhookHeaders, name: string): string => {
 };
 
 const bytesOf = (body: unknown): Uint8Array => {
-  if (typeof body === "string") return encoder.encode(body);
+  if (typeof body === "string") return encode(body);
   if (body instanceof ArrayBuffer) return new Uint8Array(body);
   if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
   throw new WebhookVerificationError(
@@ -70,7 +71,7 @@ const decode = (text: string): Uint8Array<ArrayBuffer> | undefined => {
 };
 
 const signed = (parts: string[], body: Uint8Array): Uint8Array<ArrayBuffer> => {
-  const head = encoder.encode(`${parts.join(".")}.`);
+  const head = encode(`${parts.join(".")}.`);
   const all = new Uint8Array(head.length + body.length);
   all.set(head);
   all.set(body, head.length);
