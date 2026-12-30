@@ -1,0 +1,8 @@
+{
+  "kind": "taken-back",
+  "package": "@novitora/sdk",
+  "version": "1.9.0-rc.1",
+  "source": "taken-back",
+  "says": "1.9.0-rc.1 is a trial that does not start. Please use 1.8.0 instead.",
+  "key": "novitora-2026-1"
+}
