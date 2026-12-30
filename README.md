@@ -11,7 +11,7 @@ documents, images, audio and video from your own code. No dependencies.
 npm install @novitora/sdk
 ```
 
-Node.js 22.21 or later. It also runs in Deno, Bun, Cloudflare Workers, Supabase and web pages.
+Node.js 22.21 or later. See [Where it runs](#where-it-runs) for the tested runtimes, bundlers and browsers.
 
 ## Start
 
@@ -352,6 +352,20 @@ The library calls Novitora only when your program does. With a request it says:
 So we see when a version of the library fails for its users, also where the request did not reach us. No file name,
 address, text or key is in it. It goes to the API alone, not to the addresses of uploads and results, and a web page
 sends none of it. `telemetry: false` switches the second part off.
+
+## Where it runs
+
+<!-- places -->
+
+Tested as it is published, on:
+
+- Node.js 22.21, 24 and 26 on Linux, macOS and Windows, and 24 and 26 on Alpine Linux
+- Bun, Deno, Cloudflare Workers and Supabase Edge Functions
+- web pages in Chrome, Firefox and Safari's engine, WebKit
+- pages made by esbuild, webpack, Vite, Rollup and Parcel
+- Jest with jsdom when it has a `fetch`
+
+<!-- /places -->
 
 ## Support
 
