@@ -23,8 +23,12 @@ export class Pages<T> implements AsyncIterable<T>, PromiseLike<Page<T>> {
   readonly #load: (cursor?: string) => Promise<Page<T>>;
 
   constructor(client: Transport, call: CallSpec, options: RequestOptions) {
-    this.#load = (cursor) =>
-      client.json<Page<T>>({ ...call, query: cursor === undefined ? call.query : { ...call.query, cursor } }, options);
+    this.#load = async (cursor) => {
+      const query = cursor === undefined ? call.query : { ...call.query, cursor };
+      const page = await client.json<Page<T>>({ ...call, query }, options);
+      if (!Array.isArray(page.data)) throw new NovitoraError("This came instead of a list: an answer without `data`.");
+      return page;
+    };
   }
 
   // biome-ignore lint/suspicious/noThenProperty: a list is awaited for its first page, on purpose.
