@@ -12,13 +12,12 @@ import { fileURLToPath } from "node:url";
 import type { Download } from "./download.js";
 import { NovitoraError } from "./errors.js";
 import type { LazyFile } from "./files.js";
-import { nodeFetch } from "./node-fetch.js";
+import { sendWithNode } from "./node-fetch.js";
 import { checkNames } from "./options.js";
-import { runtime } from "./runtime.js";
 
 // The library itself has nothing of Node.js in it, so a web page can load it. This entry adds what needs a disk, and a
 // connection that uses the system's proxy and certificates.
-runtime.fetch = nodeFetch;
+sendWithNode();
 
 export * from "./index.js";
 export { default } from "./index.js";
@@ -67,7 +66,7 @@ const openPath = async (path: string): Promise<Blob> => {
 };
 
 /** A file on this machine, for any field that takes a file. It is read piece by piece while it is sent. */
-export const fromPath = (path: string | URL, options: { name?: string } = {}): LazyFile => {
+export const fromPath = (path: string | URL, options: { name?: string | undefined } = {}): LazyFile => {
   checkNames(options, { name: true });
   if (typeof path !== "string" && !(path instanceof URL)) throw new NovitoraError("fromPath() takes a path.");
   const place = path instanceof URL ? fileURLToPath(path) : path;
