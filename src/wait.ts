@@ -29,11 +29,14 @@ export interface WaitOptions<Thing = Job> extends RequestOptions {
 export const HOLD_SECONDS = 25;
 /** A waiting read may take this much longer than it was asked to wait. */
 const GRACE_MS = 10_000;
-/** The first three are the ends of a job, the last two those of a batch. */
-const ENDED = new Set(["succeeded", "failed", "canceled", "finished"]);
+const JOB_ENDS = ["succeeded", "failed", "canceled"];
+const BATCH_ENDS = ["finished", "canceled"];
 
 /** True when the job or the batch has ended. A state that you do not know means: not yet. */
-export const hasEnded = (thing: { status: string }): boolean => ENDED.has(thing.status);
+export const hasEnded = ({ id, status }: { id?: unknown; status: string }): boolean => {
+  const kind = String(id).split("_")[0];
+  return (kind !== "batch" && JOB_ENDS.includes(status)) || (kind !== "job" && BATCH_ENDS.includes(status));
+};
 
 /** What can be waited for. */
 interface Running {
