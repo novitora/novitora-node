@@ -5,14 +5,14 @@
 // Usage: npm run build && node scripts/pack-check.mjs
 //        node scripts/pack-check.mjs <tarball>
 // Packs the library as npm would publish it, or takes the tarball of a release, checks the file list, then installs it
-// into an empty project and loads it through both `import` and `require`. It also weighs what a web page loads. Fails
-// loudly on anything missing, extra or too big.
+// into an empty project and loads it through both `import` and `require`. Fails loudly on anything missing, extra or too
+// big. Without a tarball it also weighs what a web page loads and loads the part for OpenTelemetry. Both take packages of
+// others, which the job that builds a release does not have. That tarball is tried with them in the release's "Everywhere".
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { rolldown } from "rolldown";
 
 /** Bytes, zipped, of a page that uses the client, without `@novitora/sdk/events`. */
 const MOST_FOR_A_PAGE = 15 * 1024;
@@ -23,6 +23,31 @@ const fail = (message) => {
 };
 const run = (cmd, args, cwd) =>
   execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+
+/** Gives the bytes that a web page loads. */
+const withPackagesOfOthers = async (project) => {
+  // Loads only where its one package is, which the library itself never needs.
+  cpSync("node_modules/@opentelemetry/api", join(project, "node_modules/@opentelemetry/api"), { recursive: true });
+  const isThere = 'if (typeof openTelemetry() !== "function") process.exit(2);';
+  run("node", ["--input-type=module", "-e", `import { openTelemetry } from "@novitora/sdk/otel"; ${isThere}`], project);
+  run("node", ["-e", `const { openTelemetry } = require("@novitora/sdk/otel"); ${isThere}`], project);
+
+  const { rolldown } = await import("rolldown");
+  const page = join(project, "page.mjs");
+  writeFileSync(
+    page,
+    'import { Novitora } from "@novitora/sdk"; globalThis.novitora = new Novitora({ apiKey: "x" });\n',
+  );
+  const bundle = await rolldown({ input: page, platform: "browser" });
+  const { output } = await bundle.generate({ minify: true });
+  await bundle.close();
+  if (output.length !== 1) fail(`a page loads ${output.length} files instead of one`);
+  // A bundler that makes one plain script, such as Rollup with `iife`, refuses a part that is fetched later.
+  if (/\bimport\(/.test(output[0].code)) fail("a page would fetch a part of the library later");
+  const weight = gzipSync(output[0].code, { level: 9 }).length;
+  if (weight > MOST_FOR_A_PAGE) fail(`a page loads ${weight} bytes, and ${MOST_FOR_A_PAGE} is the most`);
+  return weight;
+};
 
 const scratch = mkdtempSync(join(tmpdir(), "novitora-pack-"));
 try {
@@ -99,29 +124,11 @@ try {
   ])
     run("node", program, project);
 
-  // Loads only where its one package is, which the library itself never needs.
-  cpSync("node_modules/@opentelemetry/api", join(project, "node_modules/@opentelemetry/api"), { recursive: true });
-  const isThere = 'if (typeof openTelemetry() !== "function") process.exit(2);';
-  run("node", ["--input-type=module", "-e", `import { openTelemetry } from "@novitora/sdk/otel"; ${isThere}`], project);
-  run("node", ["-e", `const { openTelemetry } = require("@novitora/sdk/otel"); ${isThere}`], project);
-
-  const page = join(project, "page.mjs");
-  writeFileSync(
-    page,
-    'import { Novitora } from "@novitora/sdk"; globalThis.novitora = new Novitora({ apiKey: "x" });\n',
-  );
-  const bundle = await rolldown({ input: page, platform: "browser" });
-  const { output } = await bundle.generate({ minify: true });
-  await bundle.close();
-  if (output.length !== 1) fail(`a page loads ${output.length} files instead of one`);
-  // A bundler that makes one plain script, such as Rollup with `iife`, refuses a part that is fetched later.
-  if (/\bimport\(/.test(output[0].code)) fail("a page would fetch a part of the library later");
-  const weight = gzipSync(output[0].code, { level: 9 }).length;
-  if (weight > MOST_FOR_A_PAGE) fail(`a page loads ${weight} bytes, and ${MOST_FOR_A_PAGE} is the most`);
+  const weight = given.length ? undefined : await withPackagesOfOthers(project);
 
   console.log(
     `pack-check: ${packed.filename} ok, ${files.length} files, ${packed.size} bytes, loads as ESM and CommonJS, ` +
-      `${weight} bytes in a web page`,
+      (weight === undefined ? "not weighed as a web page" : `${weight} bytes in a web page`),
   );
 } finally {
   rmSync(scratch, { recursive: true, force: true });

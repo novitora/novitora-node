@@ -104,6 +104,13 @@ jobs:
           scripts/release/in-container.sh 0.0.1 out/one
           scripts/release/in-container.sh 0.0.1 out/two
           diff -r out/one out/two
+      # The release looks at its finished file without a package of others. So this job installs none either.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: The finished file passes the look that a release takes at it
+        run: node scripts/pack-check.mjs out/one/novitora-sdk-0.0.1.tgz
 
   shared:
     name: Shared scenarios
