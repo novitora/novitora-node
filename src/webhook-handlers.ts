@@ -46,7 +46,7 @@ export interface WebhookHandlerOptions {
    * The webhook's secret (`whsec_…`), or `NOVITORA_WEBHOOK_SECRET` when left out. While you change it, give the old and
    * the new one: a list, or one text with a space between them.
    */
-  secret?: string | readonly string[] | undefined;
+  secret?: string | readonly (string | undefined)[] | undefined;
   /** Instead of a secret: the list in `(await webhooks.publicKeys()).public_keys`. One that fits is enough. */
   publicKeys?: string | readonly string[] | undefined;
   /** Goes with `publicKeys`: the webhook's id, or `webhook_endpoint_id` of `account.get()` for a job's own `webhook_url`. */
@@ -95,11 +95,11 @@ const say = (error: unknown, event?: WebhookEvent<unknown>): void => {
   } else console.error(`Novitora webhook: ${error instanceof Error ? error.message : String(error)}`);
 };
 
-const secretsOf = (secret: string | readonly string[] | undefined): string[] | undefined =>
+const secretsOf = (secret: WebhookHandlerOptions["secret"]): string[] | undefined =>
   secret === undefined
     ? undefined
     : [secret].flat().flatMap((one) =>
-        String(one)
+        String(one ?? "")
           .split(/[\s,]+/)
           .filter(Boolean),
       );

@@ -211,6 +211,9 @@ describe("a mistake in the setup", () => {
 
 it("takes a list of secrets that ends in a comma", async () => {
   expect((await webhookHandler({}, { secret: `${secret}, ` })(requestOf())).status).toBe(200);
+  // As an environment gives it when the change is over.
+  expect((await webhookHandler({}, { secret: [secret, undefined] })(requestOf())).status).toBe(200);
+  expect((await webhookHandler({}, { secret: [undefined] })(requestOf())).status).toBe(500);
 });
 
 it("needs no secret beside public keys, also when it is given as an empty text", async () => {
