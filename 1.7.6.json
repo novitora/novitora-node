@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.6",
+  "commit": "a1da36c888b2b66367efed5977a7985528e33e0f",
+  "files": {
+    "novitora-sdk-1.7.6.tgz": "sha512-kY09TLTSkvfwwx7VgOJ23ej16oF0bjk1F+ifpYlyOTKTa4logJdhAkHyhF3omCWZeOiPfZJzkRMsZVJOfWbChg=="
+  },
+  "pull_requests": {
+    "27": "A damaged file is not saved when a later answer comes packed"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T00:37:37Z",
+  "key": "novitora-2026-1"
+}
