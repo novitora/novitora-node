@@ -204,6 +204,21 @@ it("no pause that a server asks for keeps a wait from asking again, and none mak
   expect(pauses).toEqual([60_000, 60_000]);
 });
 
+it.each([{}, { data: null }, { data: "file_1" }])(
+  "an answer that is no list is said to be none: %j",
+  async (answer) => {
+    const { novitora } = await setup((_, response) => json(response, 200, { ...answer, next_cursor: null }));
+    const all = async () => {
+      for await (const _ of novitora.jobs.outputs("job_1"));
+    };
+    for (const ask of [all, async () => await novitora.jobs.list()]) {
+      const error = await errorOf(ask());
+      expect(error).toBeInstanceOf(NovitoraError);
+      expect(error.message).toBe("This came instead of a list: an answer without `data`.");
+    }
+  },
+);
+
 it("a list that leads to the same page again ends", async () => {
   const { novitora, seen } = await setup((_, response) => json(response, 200, { data: [], next_cursor: "same" }));
   const all = async () => {
