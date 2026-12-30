@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.7",
+  "commit": "b397c7f4908f49e1561c0d69884d1a821bd80873",
+  "files": {
+    "novitora-sdk-1.7.7.tgz": "sha512-zSwpz6YqcLCFOz8hNNLJ2kR+9an+OEiJBXMqUuj8nhhNNiVTfsyuxGez4kRjLtwVIfZTNLKcdEqwR8mfE+d/aw=="
+  },
+  "pull_requests": {
+    "28": "Texts, names and links that come from outside are taken with more care, and holes are closed."
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T00:56:10Z",
+  "key": "novitora-2026-1"
+}
