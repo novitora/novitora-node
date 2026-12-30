@@ -42,6 +42,8 @@ try {
   for (const path of required) if (!files.includes(path)) fail(`${path} is missing from the package`);
   const stray = files.filter((path) => !/^(LICENSE|NOTICE|README\.md|package\.json|dist\/.+)$/.test(path));
   if (stray.length) fail(`files that should not ship: ${stray.join(", ")}`);
+  // They would lead to the sources, which are not in the package.
+  if (files.some((path) => path.endsWith(".map"))) fail("source maps are in the package");
   if (files.some((path) => /\.test\.|\/test\//.test(path))) fail("tests are in the package");
 
   const project = join(scratch, "project");

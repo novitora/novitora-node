@@ -20,9 +20,9 @@ export interface WaitOptions<Thing = Job> extends RequestOptions {
    * Milliseconds to wait, 0 or more. Then you get the job or the batch as it is, perhaps not ended yet, and `wait()`
    * goes on. No end when left out.
    */
-  maxWait?: number;
+  maxWait?: number | undefined;
   /** Called with the job or the batch each time it was read. */
-  onUpdate?: (thing: Thing) => void;
+  onUpdate?: ((thing: Thing) => void) | undefined;
 }
 
 /** Seconds the API holds an answer. Many proxies hang up after 30. */
