@@ -22,6 +22,12 @@ if [[ -n "$published" ]]; then
   echo "publish-npm: $name@$version is already on npm with different contents ($published)" >&2
   exit 1
 fi
+# A run that broke off and is started again after a newer version went out: this one would become what npm installs.
+latest=$(npm view "$name" dist-tags.latest)
+if [[ "$(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1)" != "$version" ]]; then
+  echo "publish-npm: $latest is out already and holds these changes, so $version does not go out any more" >&2
+  exit 1
+fi
 # npm takes this package from its own repository only. Anywhere else, such as a fork, everything up to the upload runs.
 home=$(node -p 'JSON.parse(require("fs").readFileSync("scripts/release/about.json", "utf8")).repository')
 if [[ "${GITHUB_REPOSITORY:-}" != "$home" ]]; then

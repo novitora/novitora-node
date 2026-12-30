@@ -107,6 +107,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(1);
   }
   const release = JSON.parse(readFileSync(releaseFile, "utf8"));
+  const { VERSION: expected = release.version } = process.env;
+  if (!release.version || release.version !== expected) {
+    console.error(`parts: ${releaseFile} plans ${release.version}, and this run makes ${expected}`);
+    process.exit(1);
+  }
   const about = JSON.parse(readFileSync("scripts/release/about.json", "utf8"));
   const manifest = JSON.parse(readFileSync("package.json", "utf8"));
   const lock = JSON.parse(readFileSync("package-lock.json", "utf8")).packages;

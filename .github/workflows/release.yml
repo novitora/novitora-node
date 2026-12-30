@@ -118,6 +118,7 @@ jobs:
   release:
     name: Release on GitHub
     needs: publish
+    if: ${{ !inputs.stage }} # a staged package is not out: once it is approved, start this workflow again without `stage`
     runs-on: ubuntu-latest
     permissions:
       contents: write # the release and its tag
