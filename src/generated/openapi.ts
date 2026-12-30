@@ -360,7 +360,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Delete pages: many at once
+         * Delete PDF pages: many at once
          * @description Runs `delete-pdf-pages` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `pages` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].pages`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
          */
         post: operations["batchDeletePdfPages"];
@@ -400,7 +400,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Cut, crop, resize, turn, mute or speed up a video: many at once
+         * Edit a video: many at once
          * @description Runs `edit-video` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, at least one of `start_seconds`, `end_seconds`, `crop_x`, `crop_y`, `crop_width`, `crop_height`, `width`, `height`, `short_side`, `speed`, `mute`, `rotate`, `flip` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].start_seconds`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
          */
         post: operations["batchEditVideo"];
@@ -440,7 +440,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Read a file's facts: many at once
+         * Get file details: many at once
          * @description Runs `file-info` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
          */
         post: operations["batchFileInfo"];
@@ -520,7 +520,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Merge files into one PDF: many at once
+         * Merge PDF files: many at once
          * @description Runs `merge-pdf` for up to 1,000 jobs with one call. This tool takes `jobs` only. Each entry becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].password`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
          */
         post: operations["batchMergePdf"];
@@ -740,7 +740,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Rotate pages: many at once
+         * Rotate PDF pages: many at once
          * @description Runs `rotate-pdf` for up to 1,000 files with one call. Give either `files` or `jobs`, never both. With `files`, `rotate` is needed too. Each file, or each entry of `jobs`, becomes a job of its own. A wrong field in any entry refuses the whole batch and charges nothing (`param` says where: `jobs[12].rotate`); whatever is wrong with a file fails only its own job. JSON only. Counts as one call. The rules of all batches stand under “Batches”.
          */
         post: operations["batchRotatePdf"];
@@ -989,7 +989,7 @@ export type paths = {
         put?: never;
         /**
          * Upload a big file
-         * @description You say the name and size, and get a list of parts: each with its place in the file and an address to PUT it to. As soon as every PUT has answered in the 200s you can use the file: there is no "finished" call. A tool refuses a file whose bytes are missing, with `file_not_uploaded`. The addresses work for about an hour. A PUT answers 200 when we have the part, 404 when its address has run out (ask again with the same `Idempotency-Key`), 409 when the length or the bytes are wrong, and 422 when they were the last ones of a file sent with a test key and it is none of our samples (the file has then failed); after anything else try again. These PUTs do not count as requests of your key; one internet address may open 6,000 of these and of our result links in a minute. Use the `id` in any tool. It is deleted after 24 hours, or later when a job still needs it, but never later than 7 days after you sent it.
+         * @description You say the name and size, and get a list of parts: each with its place in the file and an address to PUT it to. As soon as every PUT has answered in the 200s you can use the file: there is no "finished" call. A tool refuses a file whose bytes are missing, with `file_not_uploaded`. The addresses work for about an hour. A PUT answers 200 when we have the part, 404 when its address has run out (ask again with the same `Idempotency-Key`), 409 when the length or the bytes are wrong (with `Content-Digest` also when they changed on the way), and 422 when they were the last ones of a file sent with a test key and it is none of our samples (the file has then failed); after anything else try again. These PUTs do not count as requests of your key; one internet address may open 6,000 of these and of our result links in a minute. Use the `id` in any tool. It is deleted after 24 hours, or later when a job still needs it, but never later than 7 days after you sent it.
          */
         post: operations["startUpload"];
         delete?: never;
@@ -1341,7 +1341,7 @@ export type paths = {
         put?: never;
         /**
          * Save a web page
-         * @description A web page as PDF or picture. Gives: chosen format. Facts in `data` (`CaptureWebpageData`): `http_status`, `final_url`. 1 credit, plus 1 for each started minute after the first. Works at most 2 minutes. The page is opened 1,280 pixels wide and gets 30 seconds. A PDF keeps the backgrounds. A picture is at most 65,000 pixels high; what is below that is missing, with the warning `left_out`. We come as a new visitor, without a sign-in. A cookie banner that the page shows is in the result. We do what a site's `robots.txt` says, and open one website at most 10 times a minute and 60 times an hour, for all our customers together. Further jobs wait for their turn. Runs on machines we rent. Should our limit for them run out late in a month, new starts answer 503 `temporarily_unavailable` until the month ends, and nothing is charged.
+         * @description A web page as PDF or picture. Gives: chosen format. Facts in `data` (`CaptureWebpageData`): `http_status`, `final_url`. 1 credit, plus 1 for each started minute after the first. Works at most 2 minutes. The page is opened 1,280 pixels wide and gets 30 seconds. A PDF keeps the backgrounds. A picture is at most 65,000 pixels high; what is below that is missing, with the warning `left_out`. Pictures that a page loads only as somebody scrolls to them are waited for. On a page with many large ones, the last may be missing. We come as a new visitor, without a sign-in. A cookie banner that the page shows is in the result. We do what a site's `robots.txt` says, and open one website at most 10 times a minute and 60 times an hour, for all our customers together. Further jobs wait for their turn. Runs on machines we rent. Should our limit for them run out late in a month, new starts answer 503 `temporarily_unavailable` until the month ends, and nothing is charged.
          */
         post: operations["captureWebpage"];
         delete?: never;
@@ -1421,7 +1421,7 @@ export type paths = {
         put?: never;
         /**
          * Compress an image
-         * @description Makes a picture smaller in bytes, or resizes it to a width or height in pixels. The format stays. It adds no detail: only `upscale-image` does. Takes: jpg, png, webp, gif, avif, heic. Gives: same format. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An animation stays one. A PNG keeps at most 256 colours, unless it gets smaller with all of them. Print colours (CMYK) become screen colours. With neither `width` nor `height`, a picture that we cannot make smaller comes back as it was, with the warning `unchanged`. It costs the same as any job. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Makes a picture smaller in bytes, or resizes it to a width or height in pixels. The format stays the same. Making a picture bigger adds no detail: only `upscale-image` does. Takes: jpg, png, webp, gif, avif, heic. Gives: same format. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An animation stays one. A PNG keeps at most 256 colours, unless it gets smaller with all of them. Print colours (CMYK) become screen colours. With neither `width` nor `height`, a picture that we cannot make smaller comes back as it was, with the warning `unchanged`. It costs the same as any job. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["compressImage"];
         delete?: never;
@@ -1441,7 +1441,7 @@ export type paths = {
         put?: never;
         /**
          * Compress a PDF
-         * @description Makes a PDF smaller. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Form fields become part of the page: what they say stays visible, but nobody can change it. What lies outside a page's crop is removed, and so are the tags for screen readers (`accessibility_tags_lost`). Links, bookmarks, title, author and attached files stay. At levels 3 and 4, and with `web` and `scanned`, print colours (CMYK) become screen colours. A PDF that we cannot make smaller, or only by losing letters or pictures, comes back as it was, with the warning `unchanged`. Only its lock is gone, when `keep_password` is `false`. It costs the same as any job. With `profile` = `archive` you always get a PDF/A-2b, even when it is bigger than your file. Attached files are taken out, with the warning `left_out`. When no copy passes the check the job fails with `cannot_make_result`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Makes a PDF smaller, by itself or down to a size you name. Its pictures get fewer dots an inch, and its text stays text. A PDF that cannot get smaller comes back as it was. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. What lies outside a page's crop is removed, and so are the tags for screen readers (`accessibility_tags_lost`). Links, bookmarks, title, author and attached files stay. A form can still be filled in, and keeps its tags: its pages are not drawn anew. When `max_bytes` is out of reach that way, its fields become part of the page, and the warning `left_out` says so. A PDF with a digital signature loses it, with the warning `signature_broken`. At levels 3 and 4, and with `web` and `scanned`, print colours (CMYK) become screen colours. A PDF that we cannot make smaller, or only by losing letters or pictures, comes back as it was, with the warning `unchanged`. Only its lock is gone, when `keep_password` is `false`. It costs the same as any job. With `profile` = `archive` you always get a PDF/A-2b, even when it is bigger than your file, and of an e-invoice a PDF/A-3b that keeps its data. Attached files of any other PDF are taken out, with the warning `left_out`. When no copy passes the check the job fails with `cannot_make_result`. An e-invoice (ZUGFeRD, Factur-X) stays valid: its pages are not drawn anew, so its data, its tags and the PDF/A-3 mark stay. Only when `max_bytes` cannot be kept that way, the copy is no e-invoice any more, and the warning `left_out` says so. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["compressPdf"];
         delete?: never;
@@ -1461,7 +1461,7 @@ export type paths = {
         put?: never;
         /**
          * Compress a video
-         * @description Makes a video smaller. Takes: mp4, mov, m4v, webm, mkv, avi. Gives: mp4, or the file as it was. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. With `max_bytes` it is half of that. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. One picture and the main sound track. Subtitles, chapters and other details are removed. A video that we cannot make smaller comes back as it was, with the warning `unchanged`. It costs the same as any job. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Makes a video smaller, by itself or down to a size you name. The length stays, and you get an MP4. A video that cannot get smaller comes back as it was. Takes: mp4, mov, m4v, webm, mkv, avi. Gives: mp4, or the file as it was. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. With `max_bytes` it is half of that. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. One picture and the main sound track. Subtitles, chapters and other details are removed. A video that we cannot make smaller comes back as it was, with the warning `unchanged`. It costs the same as any job. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["compressVideo"];
         delete?: never;
@@ -1540,7 +1540,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Delete pages
+         * Delete PDF pages
          * @description Removes pages from a PDF. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links, bookmarks, form fields, title, author and attached files stay. Tags for screen readers stay as well. When that is not possible the warning `accessibility_tags_lost` says so. Nothing of a page that is left out stays behind in the file: not its text, not the descriptions of its pictures, not its bookmarks. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["deletePdfPages"];
@@ -1580,8 +1580,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Cut, crop, resize, turn, mute or speed up a video
-         * @description Simple changes to one video, together in one job. Takes: mp4, mov, m4v, webm, mkv, avi. Gives: mp4. Needs at least one of `start_seconds`, `end_seconds`, `crop_x`, `crop_y`, `crop_width`, `crop_height`, `width`, `height`, `short_side`, `speed`, `mute`, `rotate`, `flip`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. A video is cut and cropped as it plays, then turned and mirrored, and sized last: `width` and `height` are those of the finished video. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. The main sound track is kept; subtitles are removed. With `end_seconds` or another `speed` chapters are removed, because they would stand in the wrong places. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * Edit a video
+         * @description Cuts, crops, resizes, turns, mirrors or mutes one video, or changes its speed, all in one job. You get an MP4. Takes: mp4, mov, m4v, webm, mkv, avi. Gives: mp4. Needs at least one of `start_seconds`, `end_seconds`, `crop_x`, `crop_y`, `crop_width`, `crop_height`, `width`, `height`, `short_side`, `speed`, `mute`, `rotate`, `flip`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. A video is cut and cropped as it plays, then turned and mirrored, and sized last: `width` and `height` are those of the finished video. A video may be 20 minutes long in Full HD, 45 in 720p and 5 in 4K, at 30 pictures a second; more pictures a second count more. What counts is the length of the result. A longer one fails at once, free, with `time_limit_reached`. A long video with more than 30 pictures a second is made with 30, and one above 4K is made 4K, each with the warning `reduced`. HDR becomes ordinary colour. The main sound track is kept; subtitles are removed. With `end_seconds` or another `speed` chapters are removed, because they would stand in the wrong places. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["editVideo"];
         delete?: never;
@@ -1620,8 +1620,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Read a file's facts
-         * @description Format, pages, length, width and height, codecs. Takes: any of 248 formats. Gives facts in `data`, no file. Facts in `data` (`FileInfoData`): `format`, `page_count`, `duration_seconds`, `width`, `height`, `video_codec`, `audio_codec`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. `page_count` is how many pages the file has as a PDF that `convert` makes of it. Spreadsheets, e-books, emails, text and web pages have no pages of their own, so it is null there. Drawings measured in millimetres or points, such as `dwg`, `eps` and `ai`, have no `width` and `height`. A Word file, a presentation or a document like them is printed to count its pages, up to 150 MB (`hwp` and `hwpx` up to 100 MB), and an `svg` may have 250 MB. A bigger one fails with `file_too_large`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * Get file details
+         * @description Says what a file is, without changing it: its format, how many pages it has, how long it runs, its width and height, its codecs. Takes: any of 248 formats. Gives facts in `data`, no file. Facts in `data` (`FileInfoData`): `format`, `page_count`, `duration_seconds`, `width`, `height`, `video_codec`, `audio_codec`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. `page_count` is how many pages the file has as a PDF that `convert` makes of it. Spreadsheets, e-books, emails, text and web pages have no pages of their own, so it is null there. Drawings measured in millimetres or points, such as `dwg`, `eps` and `ai`, have no `width` and `height`. A Word file, a presentation or a document like them is printed to count its pages, up to 150 MB (`hwp` and `hwpx` up to 100 MB), and an `svg` may have 250 MB. A bigger one fails with `file_too_large`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["fileInfo"];
         delete?: never;
@@ -1681,7 +1681,7 @@ export type paths = {
         put?: never;
         /**
          * Make a preview picture
-         * @description A small picture of the first page of a PDF or Office file, of a picture, or of a video one second after its start. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, heif, cr2, cr3, crw, nef, arw, dng, raf, rw2, orf, pef, docx, doc, odt, rtf, xlsx, xls, ods, pptx, ppt, odp, docm, dot, dotx, xlsm, pptm, pot, potx, pps, ppsx, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: png. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An Office file is printed first, and may have at most 150 MB for that. A bigger one fails with `file_too_large`. A font that is neither in an Office file nor here is replaced by a similar one, and the warning `font_replaced` names it. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description A small picture of the first page of a PDF or Office file, of a picture, or of a video one second after its start. Takes: pdf, jpg, png, webp, gif, avif, heic, tiff, bmp, heif, cr2, cr3, crw, nef, arw, dng, raf, rw2, orf, pef, docx, doc, odt, rtf, xlsx, xls, ods, pptx, ppt, odp, docm, dot, dotx, xlsm, pptm, pot, potx, pps, ppsx, mp4, mov, m4v, webm, mkv, avi, flv, wmv, mpeg, mpg, 3gp, ogv. Gives: png. 1 credit, plus 1 for each started minute after the first. Files up to 250 MB. Works at most 15 minutes. An Office file is printed first, and may have at most 150 MB for that. A bigger one fails with `file_too_large`. A font that is neither in an Office file nor here is replaced by a similar one, and the warning `font_replaced` names it, unless both have the same widths. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["makeThumbnail"];
         delete?: never;
@@ -1700,8 +1700,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Merge files into one PDF
-         * @description Joins files into one PDF, in the order you list them. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links, bookmarks, form fields and attached files of all of them stay. Title, author, language and the way the file opens come from the first. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `files`.
+         * Merge PDF files
+         * @description Joins several PDFs into one, in the order you list them. Their links, bookmarks and form fields stay. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links, bookmarks, form fields and attached files of all of them stay. Title, author, language and the way the file opens come from the first. A merged PDF is not a valid e-invoice (ZUGFeRD, Factur-X), though the data of each one stays in it. The warning `left_out` says so when there is one among the files. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `files`.
          */
         post: operations["mergePdf"];
         delete?: never;
@@ -1721,7 +1721,7 @@ export type paths = {
         put?: never;
         /**
          * Make a scan searchable
-         * @description Adds real text behind the picture of a scan, and gives you the text. Takes: pdf, jpg, png. Gives: pdf; the whole text as an extra file with the label `text`. Facts in `data` (`OcrPdfData`): `text`, `truncated`, `page_count`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. Pages that already have text stay as they are. A PDF with a digital signature is refused with `cannot_make_result`: adding the text would break the signature. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Adds real text behind the picture of a scan, so that it can be searched and copied, and gives you the text. Pages that already have text stay as they are. Takes: pdf, jpg, png. Gives: pdf; the whole text as an extra file with the label `text`. Facts in `data` (`OcrPdfData`): `text`, `truncated`, `page_count`. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 45 minutes. Pages that already have text stay as they are. A PDF with a digital signature is refused with `cannot_make_result`: adding the text would break the signature. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["ocrPdf"];
         delete?: never;
@@ -1781,7 +1781,7 @@ export type paths = {
         put?: never;
         /**
          * Bank statement to a table
-         * @description Every payment as a row. Takes: pdf. Gives: xlsx or csv. Facts in `data` (`ReadBankStatementData`): `transactions`, `verification`, `page_count`, `truncated`. 4 credits for each page. Files up to 1 GB. Works at most 15 minutes. We add up the rows and compare them with the balances and sums that the statement prints. When most of them contradict it, the job fails, free, with `cannot_make_result`: you never get a table that the statement itself disproves. A scan is read too, but you get it only when its numbers add up. The PDF from the bank's website is always better. The `xlsx` has a second sheet, `Verification`, which says how we checked and names each row to look at. The table is found by its headings, such as date, description, money in and balance, in more than 20 languages. Takes up to 500 pages. A longer PDF fails before we read it, free, with `too_many_pages`: cut it with `split-pdf` first. The price counts the pages of the PDF, and all of it is kept aside before we read. To leave out pages of advertising or terms, use `delete-pdf-pages` first. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Every payment as a row. Takes: pdf. Gives: xlsx or csv. Facts in `data` (`ReadBankStatementData`): `transactions`, `verification`, `page_count`, `truncated`. 4 credits for each page. Files up to 1 GB. Works at most 15 minutes. We add up the rows and compare them with the balances and sums that the statement prints. When most of them contradict it, the job fails, free, with `cannot_make_result`: you never get a table that the statement itself disproves. Some rows can stay unproved, such as those after the last printed balance. The job then has the warning `not_verified`, which names them, and `verified` is false for each. A scan is read too, but you get it only when its numbers add up. The PDF from the bank's website is always better. The `xlsx` has a second sheet, `Verification`, which says how we checked and names each row to look at. The table is found by its headings, such as date, description, money in and balance, in more than 20 languages. Takes up to 500 pages. A longer PDF fails before we read it, free, with `too_many_pages`: cut it with `split-pdf` first. The price counts the pages of the PDF, and all of it is kept aside before we read. To leave out pages of advertising or terms, use `delete-pdf-pages` first. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["readBankStatement"];
         delete?: never;
@@ -1801,7 +1801,7 @@ export type paths = {
         put?: never;
         /**
          * Remove a background
-         * @description Cuts the subject out of a photo. Takes: jpg, png, webp, tiff, bmp. Gives: png. 5 credits, fixed. Files up to 100 MB. Works at most 10 minutes. The result has at most 2,048 pixels on its longer side. A bigger picture comes back that size, with the warning `reduced`. Of an animation or a file with several pictures only the first one is used, with the warning `left_out`. A picture without a subject fails with `nothing_found`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Cuts the subject out of a photo and gives it as a PNG with nothing behind it. Takes: jpg, png, webp, tiff, bmp. Gives: png. 5 credits, fixed. Files up to 100 MB. Works at most 10 minutes. The result is as big as the picture, up to 120 megapixels, or 40 for a WebP. For a team that has never bought credits or a plan it has at most 2,048 pixels on its longer side. A picture above the limit comes back that size, with the warning `reduced`. Of an animation or a file with several pictures only the first one is used, with the warning `left_out`. A picture without a subject fails with `nothing_found`. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["removeBackground"];
         delete?: never;
@@ -1920,8 +1920,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Rotate pages
-         * @description Turns pages. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links, bookmarks, form fields, title, author and attached files stay. Tags for screen readers stay as well. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * Rotate PDF pages
+         * @description Turns pages of a PDF by 90, 180 or 270 degrees: all of them, or only those you name. The other pages, and what is on each page, stay as they are. Takes: pdf. Gives: pdf. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Links, bookmarks, form fields, title, author and attached files stay. Tags for screen readers stay as well. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["rotatePdf"];
         delete?: never;
@@ -1941,7 +1941,7 @@ export type paths = {
         put?: never;
         /**
          * Split a PDF
-         * @description Cuts a PDF into several. Takes: pdf. Gives: one pdf per part. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Each part keeps what belongs to its pages: links, bookmarks and form fields, and also title and author. A file attached to the PDF as a whole is left out, with the warning `left_out`. Tags for screen readers stay as well. When that is not possible the warning `accessibility_tags_lost` says so. Nothing of a page that is left out stays behind in the file: not its text, not the descriptions of its pictures, not its bookmarks. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
+         * @description Cuts a PDF into several. Takes: pdf. Gives: one pdf per part. 1 credit, plus 1 for each started minute after the first. Files up to 1 GB. Works at most 15 minutes. Each part keeps what belongs to its pages: links, bookmarks and form fields, and also title and author. A file attached to the PDF as a whole is left out, with the warning `left_out`. An e-invoice (ZUGFeRD, Factur-X) stays valid in one part: the first that has page 1 keeps its data, attached files and the PDF/A-3 mark. The warning `left_out` says when no part has page 1. Tags for screen readers stay as well. When that is not possible the warning `accessibility_tags_lost` says so. Nothing of a page that is left out stays behind in the file: not its text, not the descriptions of its pictures, not its bookmarks. You can also send a form (`multipart/form-data`) with the same fields and the file itself as `file`.
          */
         post: operations["splitPdf"];
         delete?: never;
@@ -3335,7 +3335,7 @@ export type components = {
             files?: FileInput[];
             /**
              * Fit
-             * @description How `width` and `height` work together. For every file. More under `fit` in `CompressImageInput`.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (see-through where the format can, otherwise white), `cover` fills that size and cuts the edges, `fill` stretches. For every file. More under `fit` in `CompressImageInput`.
              * @default contain
              * @enum {string}
              */
@@ -3441,7 +3441,7 @@ export type components = {
             file_name?: string;
             /**
              * Fit
-             * @description How `width` and `height` work together. `contain` fits inside both and keeps the shape. `pad` does the same and fills up to the exact size (see-through where the format can, otherwise white). `cover` fills the exact size and cuts the edges. `fill` stretches.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (see-through where the format can, otherwise white), `cover` fills that size and cuts the edges, `fill` stretches.
              * @default contain
              * @enum {string}
              */
@@ -3810,13 +3810,13 @@ export type components = {
             /**
              * Audio bitrate (kbit/s)
              * Format: int32
-             * @description Exact bitrate of the sound (video, audio; not `wav`, `flac` or `aiff`, and not with `audio_codec` = `alac`). For every file. More under `audio_bitrate_kbps` in `ConvertInput`.
+             * @description Video, sound: exact bitrate of the sound. For every file. More under `audio_bitrate_kbps` in `ConvertInput`.
              */
             audio_bitrate_kbps?: number;
             /**
              * Audio channels
              * Format: int32
-             * @description 1 makes the sound mono, which is all a speech service needs and half the size as `wav`; 2 is stereo (to sound). For every file. More under `audio_channels` in `ConvertInput`.
+             * @description To sound: 1 is mono, which is all a speech service needs and half the size as `wav`; 2 is stereo. For every file. More under `audio_channels` in `ConvertInput`.
              * @enum {integer}
              */
             audio_channels?: 1 | 2;
@@ -3828,13 +3828,13 @@ export type components = {
             audio_codec?: "aac" | "mp3" | "opus" | "alac";
             /**
              * Auto orient
-             * @description Turn a photo the way it was taken. For every file. More under `auto_orient` in `ConvertInput`.
+             * @description Photos: turn them the way they were taken. For every file. More under `auto_orient` in `ConvertInput`.
              * @default true
              */
             auto_orient?: boolean;
             /**
              * Color
-             * @description Colours of the result, when a page becomes a picture or a picture becomes a drawing. For every file. More under `color` in `ConvertInput`.
+             * @description Colours when a page becomes a picture, or a picture becomes a drawing. For every file. More under `color` in `ConvertInput`.
              * @default color
              * @enum {string}
              */
@@ -3842,26 +3842,26 @@ export type components = {
             /**
              * Crop height
              * Format: int32
-             * @description Height of the part to keep, in pixels (video). For every file. More under `crop_height` in `ConvertInput`.
+             * @description Video: height of the part to keep, in pixels. For every file. More under `crop_height` in `ConvertInput`.
              */
             crop_height?: number;
             /**
              * Crop width
              * Format: int32
-             * @description Width of the part to keep, in pixels (video). For every file. More under `crop_width` in `ConvertInput`.
+             * @description Video: width of the part to keep, in pixels. For every file. More under `crop_width` in `ConvertInput`.
              */
             crop_width?: number;
             /**
              * Crop x
              * Format: int32
-             * @description Left edge of the part to keep, in pixels (video). For every file. More under `crop_x` in `ConvertInput`.
+             * @description Video: left edge of the part to keep, in pixels. For every file. More under `crop_x` in `ConvertInput`.
              * @default 0
              */
             crop_x?: number;
             /**
              * Crop y
              * Format: int32
-             * @description Top edge of the part to keep, in pixels (video). For every file. More under `crop_y` in `ConvertInput`.
+             * @description Video: top edge of the part to keep, in pixels. For every file. More under `crop_y` in `ConvertInput`.
              * @default 0
              */
             crop_y?: number;
@@ -3874,7 +3874,7 @@ export type components = {
             dpi?: number;
             /**
              * End seconds
-             * @description End of the part you want (video, audio), after `start_seconds`. For every file. More under `end_seconds` in `ConvertInput`.
+             * @description Video, sound: end of the part you want, after `start_seconds`. For every file. More under `end_seconds` in `ConvertInput`.
              */
             end_seconds?: number;
             /**
@@ -3890,20 +3890,20 @@ export type components = {
             files?: FileInput[];
             /**
              * Fit
-             * @description How `width` and `height` work together. For every file. More under `fit` in `ConvertInput`.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (see-through in a picture where the format can, otherwise white; black in a video), `cover` fills that size and cuts the edges, `fill` stretches. For every file. More under `fit` in `ConvertInput`.
              * @default contain
              * @enum {string}
              */
             fit?: "contain" | "pad" | "cover" | "fill";
             /**
              * Fit width
-             * @description Make every sheet as wide as one page, so that no column lands on another page; a wide sheet is turned sideways (Excel and other tables to `pdf`). For every file. More under `fit_width` in `ConvertInput`.
+             * @description Excel and other tables to `pdf`: fit all columns of a sheet on one page; a wide sheet is turned sideways. For every file. More under `fit_width` in `ConvertInput`.
              * @default false
              */
             fit_width?: boolean;
             /**
              * Flip
-             * @description Mirror the video (to `mp4`, `webm`). For every file. More under `flip` in `ConvertInput`.
+             * @description Video to `mp4` or `webm`: mirror it. For every file. More under `flip` in `ConvertInput`.
              * @enum {string}
              */
             flip?: "horizontal" | "vertical";
@@ -3916,7 +3916,7 @@ export type components = {
             /**
              * Frame rate
              * Format: int32
-             * @description Frames a second (video to `gif`). For every file. More under `frame_rate` in `ConvertInput`.
+             * @description Video to `gif`: pictures a second. For every file. More under `frame_rate` in `ConvertInput`.
              * @default 12
              */
             frame_rate?: number;
@@ -3928,7 +3928,7 @@ export type components = {
             from_format?: string;
             /**
              * Unit of the file
-             * @description What one unit in your file means: `stl`, `obj`, `ply`, `off`, `3ds` and `x` do not say it. For every file. More under `from_unit` in `ConvertInput`.
+             * @description 3D models: what one unit in your file means, because `stl`, `obj`, `ply`, `off`, `3ds` and `x` do not say it. For every file. More under `from_unit` in `ConvertInput`.
              * @default mm
              * @enum {string}
              */
@@ -3936,13 +3936,13 @@ export type components = {
             /**
              * Height
              * Format: int32
-             * @description Height of the result in pixels (pictures, video). For every file. More under `height` in `ConvertInput`.
+             * @description Pictures, video: height of the result in pixels. For every file. More under `height` in `ConvertInput`.
              */
             height?: number;
             /**
              * Icon size
              * Format: int32
-             * @description One size for the icon, in pixels (to `ico`). For every file. More under `icon_size` in `ConvertInput`.
+             * @description To `ico`: one size for the icon, in pixels. For every file. More under `icon_size` in `ConvertInput`.
              * @enum {integer}
              */
             icon_size?: 16 | 24 | 32 | 48 | 64 | 72 | 96 | 128 | 256;
@@ -3953,13 +3953,13 @@ export type components = {
             jobs?: components["schemas"]["ConvertInput"][];
             /**
              * Keep all audio
-             * @description Keep every audio track, not only the first (video). For every file. More under `keep_all_audio` in `ConvertInput`.
+             * @description Video: keep every audio track, not only the first. For every file. More under `keep_all_audio` in `ConvertInput`.
              * @default false
              */
             keep_all_audio?: boolean;
             /**
              * Keep subtitles
-             * @description Keep subtitle tracks (video). For every file. More under `keep_subtitles` in `ConvertInput`.
+             * @description Video: keep subtitle tracks. For every file. More under `keep_subtitles` in `ConvertInput`.
              * @default false
              */
             keep_subtitles?: boolean;
@@ -3980,7 +3980,7 @@ export type components = {
             /**
              * Largest size (bytes)
              * Format: int64
-             * @description Make the video no bigger than this many bytes: `16000000` for 16 MB. For every file. More under `max_bytes` in `ConvertInput`.
+             * @description Video: make it no bigger than this many bytes, `16000000` for 16 MB. For every file. More under `max_bytes` in `ConvertInput`.
              */
             max_bytes?: number;
             /**
@@ -3991,26 +3991,26 @@ export type components = {
             max_credits?: number;
             /**
              * Read scanned text
-             * @description Read the text on scanned pages (PDF to Word, Excel, CSV or text). For every file. More under `ocr` in `ConvertInput`.
+             * @description PDF to Word, Excel, CSV or text: read the text on scanned pages. For every file. More under `ocr` in `ConvertInput`.
              * @default false
              */
             ocr?: boolean;
             /**
              * Page numbers
-             * @description Print page numbers when an e-book or a text file becomes a PDF. For every file. More under `page_numbers` in `ConvertInput`.
+             * @description E-book or text file to `pdf`: print page numbers. For every file. More under `page_numbers` in `ConvertInput`.
              * @default false
              */
             page_numbers?: boolean;
             /**
              * Page size
-             * @description Page size when an e-book, a comic or a text file becomes a PDF. For every file. More under `page_size` in `ConvertInput`.
+             * @description E-book, comic or text file to `pdf`: the page size. For every file. More under `page_size` in `ConvertInput`.
              * @default a4
              * @enum {string}
              */
             page_size?: "a4" | "a5" | "letter";
             /**
              * Pages
-             * @description PDF only: the pages to convert, for example `1-3,5` or `4-` (page 4 to the end). For every file. More under `pages` in `ConvertInput`.
+             * @description PDF only: the pages to convert, for example `1-3,5` or `4-` (page 4 to the end), counted from 1. For every file. More under `pages` in `ConvertInput`.
              * @example 1-3,5
              */
             pages?: string;
@@ -4022,21 +4022,21 @@ export type components = {
             password?: string;
             /**
              * PDF/A level
-             * @description Which PDF/A (to `pdfa`). For every file. More under `pdfa_level` in `ConvertInput`.
+             * @description To `pdfa`: which PDF/A. For every file. More under `pdfa_level` in `ConvertInput`.
              * @default 2b
              * @enum {string}
              */
             pdfa_level?: "1b" | "2b" | "3b";
             /**
              * Pitch semitones
-             * @description Move the pitch up, or down when negative, without changing the length (sound to sound). For every file. More under `pitch_semitones` in `ConvertInput`.
+             * @description Sound to sound: move the pitch up, or down when negative. For every file. More under `pitch_semitones` in `ConvertInput`.
              * @default 0
              */
             pitch_semitones?: number;
             /**
              * Quality
              * Format: int32
-             * @description 1 to 100. For every file. More under `quality` in `ConvertInput`.
+             * @description Pictures, video, sound: 1 to 100. For every file. More under `quality` in `ConvertInput`.
              * @default 85
              */
             quality?: number;
@@ -4049,43 +4049,43 @@ export type components = {
             /**
              * Rotate
              * Format: int32
-             * @description Turn the video, degrees clockwise (to `mp4`, `webm`). For every file. More under `rotate` in `ConvertInput`.
+             * @description Video to `mp4` or `webm`: turn it, degrees clockwise. For every file. More under `rotate` in `ConvertInput`.
              * @enum {integer}
              */
             rotate?: 90 | 180 | 270;
             /**
              * Sample rate hz
              * Format: int32
-             * @description Sound samples a second (to sound). For every file. More under `sample_rate_hz` in `ConvertInput`.
+             * @description To sound: samples a second. For every file. More under `sample_rate_hz` in `ConvertInput`.
              * @enum {integer}
              */
             sample_rate_hz?: 8000 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000;
             /**
              * Sheet
-             * @description Only this sheet of a workbook, by its name or its number: `Budget` or `2` (to `csv`). For every file. More under `sheet` in `ConvertInput`.
+             * @description Workbook to `csv`: only this sheet, by its name or its number, `Budget` or `2`. For every file. More under `sheet` in `ConvertInput`.
              * @example Budget
              */
             sheet?: string;
             /**
              * Short side
              * Format: int32
-             * @description Size a video by its shorter side, for example 720, whichever way it is held (to `mp4`, `webm`). For every file. More under `short_side` in `ConvertInput`.
+             * @description Video to `mp4` or `webm`: size it by its shorter side, for example 720, whichever way it is held. For every file. More under `short_side` in `ConvertInput`.
              */
             short_side?: number;
             /**
              * Speed
-             * @description Playback speed (video, audio). For every file. More under `speed` in `ConvertInput`.
+             * @description Video, sound: playback speed. For every file. More under `speed` in `ConvertInput`.
              * @default 1
              */
             speed?: number;
             /**
              * Start seconds
-             * @description Start of the part you want (video, audio). For every file. More under `start_seconds` in `ConvertInput`.
+             * @description Video, sound: start of the part you want. For every file. More under `start_seconds` in `ConvertInput`.
              */
             start_seconds?: number;
             /**
              * Strip metadata
-             * @description Remove camera, place and author details from pictures, also from those that go into a PDF. For every file. More under `strip_metadata` in `ConvertInput`.
+             * @description Pictures, also those that go into a PDF: remove camera, place and author details. For every file. More under `strip_metadata` in `ConvertInput`.
              * @default false
              */
             strip_metadata?: boolean;
@@ -4102,14 +4102,14 @@ export type components = {
             transparency_threshold?: number;
             /**
              * Transparent color
-             * @description Make this colour see-through (`svg` to `png`), for example `#ffffff`. For every file. More under `transparent_color` in `ConvertInput`.
+             * @description `svg` to `png`: make this colour see-through, for example `#ffffff`. For every file. More under `transparent_color` in `ConvertInput`.
              * @example #FFFFFF
              */
             transparent_color?: string;
             /**
              * Video bitrate (kbit/s)
              * Format: int32
-             * @description Exact bitrate of the picture (video). For every file. More under `video_bitrate_kbps` in `ConvertInput`.
+             * @description Video: exact bitrate of the picture. For every file. More under `video_bitrate_kbps` in `ConvertInput`.
              */
             video_bitrate_kbps?: number;
             /**
@@ -4128,7 +4128,7 @@ export type components = {
             /**
              * Width
              * Format: int32
-             * @description Width of the result in pixels (pictures, video). For every file. More under `width` in `ConvertInput`.
+             * @description Pictures, video: width of the result in pixels. For every file. More under `width` in `ConvertInput`.
              */
             width?: number;
         };
@@ -4137,13 +4137,13 @@ export type components = {
             /**
              * Audio bitrate (kbit/s)
              * Format: int32
-             * @description Exact bitrate of the sound (video, audio; not `wav`, `flac` or `aiff`, and not with `audio_codec` = `alac`).
+             * @description Video, sound: exact bitrate of the sound. Not for `wav`, `flac` or `aiff`, and not with `audio_codec` = `alac`.
              */
             audio_bitrate_kbps?: number;
             /**
              * Audio channels
              * Format: int32
-             * @description 1 makes the sound mono, which is all a speech service needs and half the size as `wav`; 2 is stereo (to sound). As in the file when left out, at most two.
+             * @description To sound: 1 is mono, which is all a speech service needs and half the size as `wav`; 2 is stereo. As in the file when left out, at most two.
              * @enum {integer}
              */
             audio_channels?: 1 | 2;
@@ -4155,13 +4155,13 @@ export type components = {
             audio_codec?: "aac" | "mp3" | "opus" | "alac";
             /**
              * Auto orient
-             * @description Turn a photo the way it was taken.
+             * @description Photos: turn them the way they were taken.
              * @default true
              */
             auto_orient?: boolean;
             /**
              * Color
-             * @description Colours of the result, when a page becomes a picture or a picture becomes a drawing. A drawing knows no `gray`.
+             * @description Colours when a page becomes a picture, or a picture becomes a drawing. A drawing knows no `gray`.
              * @default color
              * @enum {string}
              */
@@ -4169,26 +4169,26 @@ export type components = {
             /**
              * Crop height
              * Format: int32
-             * @description Height of the part to keep, in pixels (video). As with `crop_width`.
+             * @description Video: height of the part to keep, in pixels. As with `crop_width`.
              */
             crop_height?: number;
             /**
              * Crop width
              * Format: int32
-             * @description Width of the part to keep, in pixels (video). Up to the edge when left out. What reaches past the edge is cut off there, with a warning. A part that lies wholly outside the picture fails with `outside_file`.
+             * @description Video: width of the part to keep, in pixels. Up to the edge when left out. What reaches past the edge is cut off there, with a warning; a part wholly outside the picture fails with `outside_file`.
              */
             crop_width?: number;
             /**
              * Crop x
              * Format: int32
-             * @description Left edge of the part to keep, in pixels (video).
+             * @description Video: left edge of the part to keep, in pixels.
              * @default 0
              */
             crop_x?: number;
             /**
              * Crop y
              * Format: int32
-             * @description Top edge of the part to keep, in pixels (video).
+             * @description Video: top edge of the part to keep, in pixels.
              * @default 0
              */
             crop_y?: number;
@@ -4212,13 +4212,13 @@ export type components = {
             /**
              * DPI
              * Format: int32
-             * @description Sharpness when a page or a drawing becomes a picture (from `pdf`, `html`, `csv`, `txt`, `svg`, `eps` and Office files). A drawing that is measured in pixels keeps its size at any `dpi`: use `width` or `height` for it.
+             * @description Sharpness when a page or a drawing becomes a picture (from `pdf`, `html`, `csv`, `txt`, `svg`, `eps` and Office files). A drawing measured in pixels keeps its size: use `width` or `height` for it.
              * @default 150
              */
             dpi?: number;
             /**
              * End seconds
-             * @description End of the part you want (video, audio), after `start_seconds`. Past the end means the end.
+             * @description Video, sound: end of the part you want, after `start_seconds`. Past the end means the end.
              */
             end_seconds?: number;
             /**
@@ -4246,20 +4246,20 @@ export type components = {
             files?: FileInput[];
             /**
              * Fit
-             * @description How `width` and `height` work together. `contain` fits inside both and keeps the shape. `pad` does the same and fills up to the exact size (see-through in a picture where the format can, otherwise white; black in a video). `cover` fills the exact size and cuts the edges. `fill` stretches.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (see-through in a picture where the format can, otherwise white; black in a video), `cover` fills that size and cuts the edges, `fill` stretches.
              * @default contain
              * @enum {string}
              */
             fit?: "contain" | "pad" | "cover" | "fill";
             /**
              * Fit width
-             * @description Make every sheet as wide as one page, so that no column lands on another page; a wide sheet is turned sideways (Excel and other tables to `pdf`). Without it the file's own print settings count.
+             * @description Excel and other tables to `pdf`: fit all columns of a sheet on one page; a wide sheet is turned sideways. Without it the file's own print settings count.
              * @default false
              */
             fit_width?: boolean;
             /**
              * Flip
-             * @description Mirror the video (to `mp4`, `webm`).
+             * @description Video to `mp4` or `webm`: mirror it.
              * @enum {string}
              */
             flip?: "horizontal" | "vertical";
@@ -4272,13 +4272,13 @@ export type components = {
             /**
              * Frame rate
              * Format: int32
-             * @description Frames a second (video to `gif`).
+             * @description Video to `gif`: pictures a second.
              * @default 12
              */
             frame_rate?: number;
             /**
              * Frame seconds
-             * @description How long each picture shows, in seconds (several pictures in `files` to `gif`).
+             * @description Several pictures in `files` to `gif`: how long each one shows, in seconds.
              * @default 0.5
              */
             frame_seconds?: number;
@@ -4290,7 +4290,7 @@ export type components = {
             from_format?: string;
             /**
              * Unit of the file
-             * @description What one unit in your file means: `stl`, `obj`, `ply`, `off`, `3ds` and `x` do not say it. The model keeps its real size: this does not choose the unit of the result. For `step` and for the formats that count in metres (`glb`, `gltf`, `fbx`, `x3d`, `dae`).
+             * @description 3D models: what one unit in your file means, because `stl`, `obj`, `ply`, `off`, `3ds` and `x` do not say it. The model keeps its real size: this does not choose the unit of the result. For `step` and for the formats that count in metres (`glb`, `gltf`, `fbx`, `x3d`, `dae`).
              * @default mm
              * @enum {string}
              */
@@ -4298,25 +4298,25 @@ export type components = {
             /**
              * Height
              * Format: int32
-             * @description Height of the result in pixels (pictures, video).
+             * @description Pictures, video: height of the result in pixels. As with `width`.
              */
             height?: number;
             /**
              * Icon size
              * Format: int32
-             * @description One size for the icon, in pixels (to `ico`). When left out the icon holds six: 16, 32, 48, 64, 128 and 256.
+             * @description To `ico`: one size for the icon, in pixels. When left out the icon holds six: 16, 32, 48, 64, 128 and 256.
              * @enum {integer}
              */
             icon_size?: 16 | 24 | 32 | 48 | 64 | 72 | 96 | 128 | 256;
             /**
              * Keep all audio
-             * @description Keep every audio track, not only the first (video).
+             * @description Video: keep every audio track, not only the first.
              * @default false
              */
             keep_all_audio?: boolean;
             /**
              * Keep subtitles
-             * @description Keep subtitle tracks (video). Not together with `speed`.
+             * @description Video: keep subtitle tracks. Not together with `speed`.
              * @default false
              */
             keep_subtitles?: boolean;
@@ -4337,7 +4337,7 @@ export type components = {
             /**
              * Largest size (bytes)
              * Format: int64
-             * @description Make the video no bigger than this many bytes: `16000000` for 16 MB. It then decides the quality, so not together with `quality`. Fails with `cannot_fit_size` when that is impossible. For pictures and PDFs use `compress-image` and `compress-pdf`.
+             * @description Video: make it no bigger than this many bytes, `16000000` for 16 MB. Not together with `quality`. Fails with `cannot_fit_size` when that is impossible. For pictures and PDFs use `compress-image` and `compress-pdf`.
              */
             max_bytes?: number;
             /**
@@ -4348,26 +4348,26 @@ export type components = {
             max_credits?: number;
             /**
              * Read scanned text
-             * @description Read the text on scanned pages (PDF to Word, Excel, CSV or text). Pages that already have text stay as they are.
+             * @description PDF to Word, Excel, CSV or text: read the text on scanned pages. Pages that already have text stay as they are.
              * @default false
              */
             ocr?: boolean;
             /**
              * Page numbers
-             * @description Print page numbers when an e-book or a text file becomes a PDF.
+             * @description E-book or text file to `pdf`: print page numbers.
              * @default false
              */
             page_numbers?: boolean;
             /**
              * Page size
-             * @description Page size when an e-book, a comic or a text file becomes a PDF.
+             * @description E-book, comic or text file to `pdf`: the page size.
              * @default a4
              * @enum {string}
              */
             page_size?: "a4" | "a5" | "letter";
             /**
              * Pages
-             * @description PDF only: the pages to convert, for example `1-3,5` or `4-` (page 4 to the end). The first page is 1. They come in the order of the file, each once. Pages past the end are skipped, with a warning. All pages when left out.
+             * @description PDF only: the pages to convert, for example `1-3,5` or `4-` (page 4 to the end), counted from 1. They come in the order of the file, each once. Pages past the end are skipped, with a warning. All pages when left out.
              * @example 1-3,5
              */
             pages?: string;
@@ -4379,21 +4379,21 @@ export type components = {
             password?: string;
             /**
              * PDF/A level
-             * @description Which PDF/A (to `pdfa`).
+             * @description To `pdfa`: which PDF/A.
              * @default 2b
              * @enum {string}
              */
             pdfa_level?: "1b" | "2b" | "3b";
             /**
              * Pitch semitones
-             * @description Move the pitch up, or down when negative, without changing the length (sound to sound). 12 is an octave.
+             * @description Sound to sound: move the pitch up, or down when negative. The length stays. 12 is an octave.
              * @default 0
              */
             pitch_semitones?: number;
             /**
              * Quality
              * Format: int32
-             * @description 1 to 100. Higher looks or sounds better and weighs more (pictures, video, sound). Formats that lose nothing, such as `png`, `tiff` and `wav`, have no such option.
+             * @description Pictures, video, sound: 1 to 100. Higher looks or sounds better and weighs more. Not for formats that lose nothing, such as `png`, `tiff` and `wav`.
              * @default 85
              */
             quality?: number;
@@ -4406,43 +4406,43 @@ export type components = {
             /**
              * Rotate
              * Format: int32
-             * @description Turn the video, degrees clockwise (to `mp4`, `webm`).
+             * @description Video to `mp4` or `webm`: turn it, degrees clockwise.
              * @enum {integer}
              */
             rotate?: 90 | 180 | 270;
             /**
              * Sample rate hz
              * Format: int32
-             * @description Sound samples a second (to sound). Speech services want `16000`, a telephone system `8000`. As in the file when left out.
+             * @description To sound: samples a second. Speech services want `16000`, a telephone system `8000`. As in the file when left out.
              * @enum {integer}
              */
             sample_rate_hz?: 8000 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000;
             /**
              * Sheet
-             * @description Only this sheet of a workbook, by its name or its number: `Budget` or `2` (to `csv`). A name counts before a number, so `2026` finds a sheet that is called 2026. Numbers count from the left, without hidden sheets, which you never get. When left out you get every sheet that has something in it, one file each. Fails with `nothing_found` when there is no such sheet, and names those there are.
+             * @description Workbook to `csv`: only this sheet, by its name or its number, `Budget` or `2`. A name counts before a number. Numbers count from the left, without hidden sheets, which are never given. When left out you get every sheet with something in it, one file each. Fails with `nothing_found` when there is no such sheet.
              * @example Budget
              */
             sheet?: string;
             /**
              * Short side
              * Format: int32
-             * @description Size a video by its shorter side, for example 720, whichever way it is held (to `mp4`, `webm`). Not together with `width` or `height`.
+             * @description Video to `mp4` or `webm`: size it by its shorter side, for example 720, whichever way it is held. Not together with `width` or `height`.
              */
             short_side?: number;
             /**
              * Speed
-             * @description Playback speed (video, audio). The pitch stays.
+             * @description Video, sound: playback speed. The pitch stays.
              * @default 1
              */
             speed?: number;
             /**
              * Start seconds
-             * @description Start of the part you want (video, audio). Fails with `outside_file` when the recording is shorter.
+             * @description Video, sound: start of the part you want. Fails with `outside_file` when the recording is shorter.
              */
             start_seconds?: number;
             /**
              * Strip metadata
-             * @description Remove camera, place and author details from pictures, also from those that go into a PDF. Colours look the same after it. A mark that says AI made the picture stays, except in `bmp`, `ico`, `icns` and `tga`, which have no place for one. When left out, the details stay in `jpg`, `png`, `webp`, `avif`, `heic`, `jxl`, `tiff` and `psd`.
+             * @description Pictures, also those that go into a PDF: remove camera, place and author details. Colours look the same after it. A mark that says AI made the picture stays, except in `bmp`, `ico`, `icns` and `tga`, which have no place for one. When left out, the details stay in `jpg`, `png`, `webp`, `avif`, `heic`, `jxl`, `tiff` and `psd`.
              * @default false
              */
             strip_metadata?: boolean;
@@ -4459,14 +4459,14 @@ export type components = {
             transparency_threshold?: number;
             /**
              * Transparent color
-             * @description Make this colour see-through (`svg` to `png`), for example `#ffffff`.
+             * @description `svg` to `png`: make this colour see-through, for example `#ffffff`.
              * @example #FFFFFF
              */
             transparent_color?: string;
             /**
              * Video bitrate (kbit/s)
              * Format: int32
-             * @description Exact bitrate of the picture (video). Not together with `max_bytes`.
+             * @description Video: exact bitrate of the picture. Not together with `max_bytes`.
              */
             video_bitrate_kbps?: number;
             /**
@@ -4485,7 +4485,7 @@ export type components = {
             /**
              * Width
              * Format: int32
-             * @description Width of the result in pixels (pictures, video). With only one of width and height, the shape is kept; with both, `fit` decides. Bigger than the original works, but adds no detail. At most 256 megapixels in all. A video can be 2 to 7680 pixels wide and high, a `gif` or `webp` made from one 2 to 1280.
+             * @description Pictures, video: width of the result in pixels. With only one of `width` and `height` the shape is kept; with both, `fit` decides. Bigger than the original works, but adds no detail. At most 256 megapixels in all. A video: 2 to 7680 each way, a `gif` or `webp` made from one 2 to 1280.
              */
             width?: number;
         };
@@ -5253,7 +5253,7 @@ export type components = {
             files?: FileInput[];
             /**
              * Fit
-             * @description How `width` and `height` work together. For every file. More under `fit` in `EditVideoInput`.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (with black bars), `cover` fills that size and cuts the edges, `fill` stretches. For every file. More under `fit` in `EditVideoInput`.
              * @default contain
              * @enum {string}
              */
@@ -5348,7 +5348,7 @@ export type components = {
             /**
              * Crop width
              * Format: int32
-             * @description Width of the part to keep, in pixels. Up to the edge when left out. What reaches past the edge is cut off there, with a warning. A part that lies wholly outside the picture fails with `outside_file`.
+             * @description Width of the part to keep, in pixels. Up to the edge when left out. What reaches past the edge is cut off there, with a warning; a part wholly outside the picture fails with `outside_file`.
              */
             crop_width?: number;
             /**
@@ -5407,7 +5407,7 @@ export type components = {
             file_name?: string;
             /**
              * Fit
-             * @description How `width` and `height` work together. `contain` fits inside both and keeps the shape. `pad` does the same and fills up to the exact size (with black bars). `cover` fills the exact size and cuts the edges. `fill` stretches.
+             * @description With both `width` and `height`: `contain` fits inside and keeps the shape, `pad` also fills up to the exact size (with black bars), `cover` fills that size and cuts the edges, `fill` stretches.
              * @default contain
              * @enum {string}
              */
@@ -5592,7 +5592,7 @@ export type components = {
          *     }
          * @example {
          *       "code": "cannot_fit_size",
-         *       "message": "The smallest we can make is 48213 bytes, and \"max_bytes\" is 20000. Raise it, or leave it out.",
+         *       "message": "The smallest we can make is 47.1 KB (48213 bytes), and \"max_bytes\" is 20000. Raise it, or leave it out.",
          *       "param": "max_bytes",
          *       "retryable": false,
          *       "docs_url": "https://novitora.com/docs/api/errors/cannot_fit_size",
@@ -6101,6 +6101,16 @@ export type components = {
              */
             page: number | null;
             /**
+             * @description The SHA-256 of its bytes, 64 hexadecimal digits: work it out for what you saved or sent, and you know that every byte is right. Keep it, and it shows later that a file is still the same. Null while its bytes are not here, for a file sent in several parts (see `sha256_parts`), and wherever we have no checksum.
+             * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
+            sha256?: string | null;
+            /**
+             * @description Only for a file sent in several parts: the SHA-256 of the checksums of its parts. Take the SHA-256 of each part, 32 bytes each, put them one after the other in the order of `number`, and take the SHA-256 of that. Null for every other file.
+             * @example 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+             */
+            sha256_parts?: string | null;
+            /**
              * Format: int64
              * @description Bytes.
              */
@@ -6533,6 +6543,8 @@ export type components = {
              *     - `crop_cut`: The part you asked for reached past the edge, so the result is smaller.
              *     - `pages_skipped`: Some of the pages you asked for are not in the file.
              *     - `signature_broken`: The PDF was signed. The file has changed, so the signature no longer holds. Every tool that changes a PDF can give this one, except the two that refuse a signed PDF: `ocr-pdf` and `remove-pdf-watermark`.
+             *     - `not_verified`: The file's own figures do not prove everything in the result. The message says how much and where, so that you can compare it with the file. Only `read-bank-statement` gives it.
+             *     - `wrong_ending`: A file is not what its name says, such as a text called `report.pdf`. We go by what is in a file, so it was read as that. The message names the file and both formats.
              *     - `accessibility_tags_lost`: The PDF had tags for screen readers, and the result has lost some or all of them.
              * @example font_replaced
              */
@@ -7559,7 +7571,7 @@ export type components = {
             /** @description True when something here was cut because it is too long for the job. All of it is then in an extra file. */
             truncated: boolean;
             /**
-             * @description How well the rows fit the statement's own balances and sums. `reconciled`: nothing in it says otherwise. `partial`: most of it fits, but some rows do not or have no date, or the closing balance is another one, so have a look. `unverified`: the statement has nothing to check them with.
+             * @description How well the rows fit the statement's own balances and sums. `reconciled`: nothing in it says otherwise. `partial`: most of it fits, but some rows do not, have no date, or print no balance and nothing else proves them, or the closing balance is another one, so have a look. `unverified`: the statement has nothing to check them with.
              * @example reconciled
              */
             verification: string;
@@ -8436,7 +8448,7 @@ export type components = {
             max_credits?: number;
             /**
              * Pages
-             * @description Pages to turn, for example `1-3,5` or `8-` (page 8 to the end). For every file. More under `pages` in `RotatePdfInput`.
+             * @description Pages to turn, for example `1-3,5` or `8-` (page 8 to the end), counted from 1. For every file. More under `pages` in `RotatePdfInput`.
              * @example 1-3,5
              */
             pages?: string;
@@ -8518,7 +8530,7 @@ export type components = {
             max_credits?: number;
             /**
              * Pages
-             * @description Pages to turn, for example `1-3,5` or `8-` (page 8 to the end). The others stay as they are, and a page named twice is turned once. The first page is 1. Pages past the end are skipped, with a warning. All pages when left out.
+             * @description Pages to turn, for example `1-3,5` or `8-` (page 8 to the end), counted from 1. A page named twice is turned once. Pages past the end are skipped, with a warning. All pages when left out.
              * @example 1-3,5
              */
             pages?: string;
@@ -9154,7 +9166,7 @@ export type components = {
              * @example PUT
              */
             method: string;
-            /** @description One for a small file, several for a big one. Send them in any order, up to four at the same time. A PUT ends by itself when it brings less than 16 KB a second, or nothing at all for 15 seconds: send that part again. A part sent again replaces the first try, until the last one is here. Any answer in the 200s means that we have the part; the PUT that brings the last one also finishes the file, so when it has answered the file is `ready`. The same bytes again are fine, also later. 409: the length is wrong, or the file is complete and these are other bytes. 404: the address has run out, or the file is deleted. */
+            /** @description One for a small file, several for a big one. Send them in any order, up to four at the same time. A PUT ends by itself when it brings less than 16 KB a second, or nothing at all for 15 seconds: send that part again. A part sent again replaces the first try, until the last one is here. Any answer in the 200s means that we have the part; the PUT that brings the last one also finishes the file, so when it has answered the file is `ready`. With the header `Content-Digest: sha-256=:…:` (RFC 9530, the SHA-256 of the part in base64) we refuse a part that arrived with other bytes than you sent. The same bytes again are fine, also later. 409: the length is wrong, the bytes are not those of `Content-Digest` (send the part again), or the file is complete and these are other bytes. 404: the address has run out, or the file is deleted. */
             parts: components["schemas"]["UploadPart"][];
         } & {
             [key: string]: unknown;
@@ -9568,6 +9580,8 @@ export type components = {
                 Deprecation?: string;
                 /** @description `true` when this was made by an earlier, same request. */
                 "Idempotent-Replayed"?: boolean;
+                /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                Link?: string;
                 /** @description Where to ask. A full address. */
                 Location?: string;
                 /** @description Quote this when you write to us. */
@@ -9982,6 +9996,8 @@ export interface operations {
                     "Content-Disposition"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -9997,6 +10013,8 @@ export interface operations {
                     "Content-Range"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -10010,6 +10028,8 @@ export interface operations {
                 headers: {
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -10053,6 +10073,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10107,6 +10129,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10161,6 +10185,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10215,6 +10241,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10269,6 +10297,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10323,6 +10353,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10377,6 +10409,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10431,6 +10465,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10485,6 +10521,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10539,6 +10577,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10593,6 +10633,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10647,6 +10689,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10701,6 +10745,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10755,6 +10801,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10809,6 +10857,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10863,6 +10913,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10917,6 +10969,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -10971,6 +11025,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11025,6 +11081,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11079,6 +11137,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11133,6 +11193,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11187,6 +11249,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11241,6 +11305,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11295,6 +11361,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11349,6 +11417,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11403,6 +11473,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11457,6 +11529,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11511,6 +11585,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11565,6 +11641,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11619,6 +11697,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11673,6 +11753,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11727,6 +11809,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11781,6 +11865,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11835,6 +11921,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11889,6 +11977,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -11943,6 +12033,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The batch's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -12220,6 +12312,8 @@ export interface operations {
                     "Content-Disposition"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -12235,6 +12329,8 @@ export interface operations {
                     "Content-Range"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -12248,6 +12344,8 @@ export interface operations {
                 headers: {
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -12268,7 +12366,10 @@ export interface operations {
     uploadFileContent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of all bytes of this request, in base64. When others arrive we answer 409 `file_not_uploaded` with `retryable: true`, and the file is not made of them. */
+                "Content-Digest"?: string;
+            };
             path: {
                 /** @description The file's id. */
                 id: string;
@@ -12737,6 +12838,8 @@ export interface operations {
                     "Content-Disposition"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -12752,6 +12855,8 @@ export interface operations {
                     "Content-Range"?: string;
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -12765,6 +12870,8 @@ export interface operations {
                 headers: {
                     /** @description Names exactly these bytes. Send it as `If-Range` when you go on with a broken download, or as `If-None-Match` to ask whether they are still the same. */
                     ETag?: string;
+                    /** @description `sha-256=:…:` (RFC 9530): the SHA-256 of the whole file in base64, also when only a part of it is sent. The same as `sha256` of the file. Not there for the ZIP of several results, and for a file that has no `sha256`: then only the size can be compared. */
+                    "Repr-Digest"?: string;
                     /** @description Quote this when you write to us. */
                     "Request-Id"?: string;
                     [name: string]: unknown;
@@ -13047,6 +13154,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13104,6 +13213,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13161,6 +13272,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13218,6 +13331,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13275,6 +13390,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13332,6 +13449,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13389,6 +13508,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13446,6 +13567,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13503,6 +13626,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13560,6 +13685,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13617,6 +13744,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13674,6 +13803,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13731,6 +13862,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13788,6 +13921,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13845,6 +13980,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13902,6 +14039,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -13959,6 +14098,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14016,6 +14157,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14073,6 +14216,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14130,6 +14275,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14187,6 +14334,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14244,6 +14393,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14301,6 +14452,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14358,6 +14511,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14415,6 +14570,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14472,6 +14629,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14529,6 +14688,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14586,6 +14747,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14643,6 +14806,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14700,6 +14865,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14757,6 +14924,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14814,6 +14983,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14871,6 +15042,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14928,6 +15101,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -14985,6 +15160,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
@@ -15042,6 +15219,8 @@ export interface operations {
                     Deprecation?: string;
                     /** @description `true` when this was made by an earlier, same request. */
                     "Idempotent-Replayed"?: boolean;
+                    /** @description Only when the version of our own library, command line or GitHub Action that you call with is outdated: `<address>; rel="deprecation"`, a page that says why and which version to take. Every call with it is told so, with `Deprecation`, and with `Sunset` when that version stops working. When what you asked for ends too, those two are about that. */
+                    Link?: string;
                     /** @description The job's address. A full address. */
                     Location?: string;
                     /** @description Quote this when you write to us. */
