@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { oneLine } from "./clean.js";
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
-import { jsonOf, type RequestOptions, type Transport, uploadKey } from "./transport.js";
+import { jsonOf, type RequestOptions, segment, type Transport, uploadKey } from "./transport.js";
 
 type FileObject = components["schemas"]["FileObject"];
 
@@ -226,7 +227,7 @@ export const sendFile = async (
     await Promise.all(
       missing.map(async (part) => {
         const body = blob.slice(part.offset, part.offset + part.size);
-        const call = { method: "PUT", path: part.url, body, headers, auth: false, patient };
+        const call = { method: "PUT", path: client.link(part.url), body, headers, auth: false, patient };
         const put = async () => {
           if (expired) return;
           try {
@@ -246,7 +247,8 @@ export const sendFile = async (
       }),
     );
     if (failure !== undefined && !expired) throw failure;
-    if (!expired) return client.json<FileObject>({ method: "GET", path: `/v1/files/${uploaded.id}`, patient }, options);
+    if (!expired)
+      return client.json<FileObject>({ method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient }, options);
     if (round >= 5)
       throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
     uploaded = await ask();
@@ -404,7 +406,7 @@ export const prepareBatch = async (
 /** Says which of a thousand files it was, when the API refuses one. */
 const at = (spot: string, name: string, error: unknown): unknown => {
   if (error instanceof InvalidRequestError) {
-    error.message = `${spot} (${name}): ${error.message}`;
+    error.message = oneLine(`${spot} (${name}): ${error.message}`);
     Object.assign(error, { param: spot });
   }
   return error;

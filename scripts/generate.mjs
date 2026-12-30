@@ -52,6 +52,44 @@ const comment = (text, indent = "") => {
   return clean ? `${indent}/** ${clean} */\n` : "";
 };
 
+/**
+ * The document comes over the network, and its names become names in our code. So each one has to be a plain name: a
+ * piece of code would be published with the library. Texts are safe, because they only become comments.
+ */
+const checkNames = (spec) => {
+  const need = (what, value, form) => {
+    if (typeof value !== "string" || !form.test(value))
+      fail(`the document has ${what} that is no plain name: ${JSON.stringify(value)}`);
+  };
+  const walk = (value) => {
+    if (typeof value !== "object" || value === null) return;
+    // Also keeps openapi-typescript from fetching another address, or reading a file.
+    if ("$ref" in value && typeof value.$ref !== "object")
+      need("a reference", value.$ref, /^#\/components\/\w+\/[\w-]+$/);
+    if ("x-data-schema" in value) need("a schema", refName(value["x-data-schema"]) ?? value["x-data-schema"], /^\w+$/);
+    for (const one of Object.values(value.discriminator?.mapping ?? {}))
+      need("a reference", one, /^(#\/components\/schemas\/)?\w+$/);
+    Object.values(value).forEach(walk);
+  };
+  walk(spec);
+  for (const part of Object.values(spec.components ?? {}))
+    for (const name of Object.keys(part)) need("a component", name, /^[\w-]+$/);
+  for (const name of Object.keys(spec.components?.schemas ?? {})) need("a schema", name, /^[A-Za-z]\w*$/);
+  const parameters = Object.values(spec.components?.parameters ?? {});
+  for (const [path, methods] of Object.entries(spec.paths)) {
+    need("an address", path, /^(\/([\w.-]+|\{[a-z]\w*\}))+$/);
+    for (const [method, operation] of Object.entries(methods)) {
+      if (method === "parameters") parameters.push(...operation);
+      if (!operation?.operationId) continue;
+      need("a method", method, /^(get|put|post|delete|patch|head|options)$/);
+      need("a call", operation.operationId, /^\w+$/);
+      parameters.push(...(operation.parameters ?? []));
+    }
+  }
+  for (const { $ref, name, in: place } of parameters)
+    if (!$ref) need("a parameter", name, place === "header" ? /^[\w-]+$/ : /^[A-Za-z]\w*$/);
+};
+
 /** Every call of the document as { id, method, path, ...operation }. */
 const callsOf = (spec) =>
   Object.entries(spec.paths).flatMap(([path, methods]) =>
@@ -169,6 +207,7 @@ const renderResources = (spec, calls, names) => {
 
 const render = async (specText) => {
   const spec = JSON.parse(specText);
+  checkNames(spec);
   const manifest = JSON.parse(await readFile(noticeManifestPath, "utf8"));
   const names = JSON.parse(await readFile(namesPath, "utf8"));
   const calls = callsOf(spec);
