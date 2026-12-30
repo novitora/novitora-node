@@ -7,7 +7,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
 ## Commands
 
 - `npm ci --ignore-scripts`, then `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`, `npm run pack:check`,
-  `npm run names:check`, `npm run notices:check`. `npm test` needs the build: one test starts a program of its own.
+  `npm run names:check`, `npm run notices:check`, `npm run release:check`. `npm test` needs the build: one test starts a
+  program of its own.
 - `npm run runtimes:check` sends, fetches and checks a webhook with the built package. Run the same script with `bun` and
   `deno run -A` after any change to files or connections: both differ from Node.js in small things.
 - `npm run generate:check` fails when `src/generated/` is not what `openapi/openapi.json` and `names.json` produce;
@@ -39,8 +40,14 @@ names, rules and live tests. A change of behaviour here belongs there too.
 - **Cloudflare Workers:** no request may wait for another one. A request whose visitor has left stops in the middle, its
   `finally` included, so what it holds never comes back (`canWaitForOthers()` in `src/runtime.ts`).
 - The repository's version stays `0.0.0-development`; `scripts/set-version.mjs` sets the real one at release.
-- Conventional Commits; a `feat` or `fix` on `main` releases (`.releaserc.json`, `.github/workflows/release.yml`). A
-  commit that is marked as breaking stops the release: a person decides about a new first number.
+- Conventional Commits; a `feat` or `fix` on `main` releases (`scripts/release/plan.mjs`, `.github/workflows/release.yml`)
+  once all of `ci.yml` is green. A commit that is marked as breaking stops the release: a person decides about a new
+  first number. What a person writes about a version goes into `release-notes/<version>.md`.
+- **Same source, same file:** a release is built by `scripts/release/in-container.sh <version> <folder>`, and on your
+  machine it gives the same bytes. So no date, path or machine may get into `dist/`.
+- **A job that may write, or that hands a version over, installs nothing** and takes no stored secret. Nothing starts a
+  program through `npx`. `npm run release:check` holds that. After a change of an action run `gh actions-lock`
+  (`github/gh-actions-lock`), which renews `.github/workflows/actions.lock`.
 - No API keys or tokens in the repository, tests or logs.
 
 ## Layout
@@ -49,7 +56,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
 job or a batch · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
 file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call ·
 `src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
-`test/live/` the list every language runs.
+`test/live/` the list every language runs · `scripts/release/` the number, the build and the parts of a release, with
+their tests.
 
 ## Ownership, Licence Boundary, and Attribution
 

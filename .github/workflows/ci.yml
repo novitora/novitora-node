@@ -1,9 +1,9 @@
 name: CI
 
+# Every pull request, and every push to main as the tests of release.yml: a release waits until all of it is green.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -22,11 +22,11 @@ jobs:
       matrix:
         node: [22, 24, 26]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # the last release, to compare the public names with
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -59,6 +59,8 @@ jobs:
         run: npm run names:check
       - name: Ownership notices and source headers are intact
         run: npm run notices:check
+      - name: The release's own scripts work, and the workflows keep their rules
+        run: npm run release:check
 
   systems:
     name: Check (${{ matrix.os }})
@@ -72,10 +74,10 @@ jobs:
           - os: macos-latest
             machine: macos-15-intel
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -83,3 +85,16 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run runtimes:check
+
+  same:
+    name: Same source, same file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Two builds of a release have the same bytes
+        run: |
+          scripts/release/in-container.sh 0.0.1 out/one
+          scripts/release/in-container.sh 0.0.1 out/two
+          diff -r out/one out/two
