@@ -36,8 +36,7 @@ const OPTIONS = {
 
 /** The headers of a call: a `Headers` object, or a plain one as Node.js and most frameworks give it. */
 export type WebhookHeaders =
-  | { get(name: string): string | null | undefined }
-  | Record<string, string | readonly string[] | undefined>;
+  { get(name: string): string | null | undefined } | Record<string, string | readonly string[] | undefined>;
 
 const MOST_SIGNATURES = 20;
 /** Made when it is needed: the made-up browser of Jest has none, and the library has to load there. */
