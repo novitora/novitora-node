@@ -121,8 +121,8 @@ try {
   const secret = randomBytes(24);
   const body = '{"id":"evt_1","type":"job.succeeded","data":{}}';
   const time = Math.floor(Date.now() / 1000);
-  const signature = createHmac("sha256", secret).update(`msg_1.${time}.${body}`).digest("base64");
-  const headers = { "webhook-id": "msg_1", "webhook-timestamp": `${time}`, "webhook-signature": `v1,${signature}` };
+  const signature = createHmac("sha256", secret).update(`evt_1.${time}.${body}`).digest("base64");
+  const headers = { "webhook-id": "evt_1", "webhook-timestamp": `${time}`, "webhook-signature": `v1,${signature}` };
   const event = await verifyWebhook(body, headers, { secret: `whsec_${secret.toString("base64")}` });
   assert.equal(event.id, "evt_1");
 

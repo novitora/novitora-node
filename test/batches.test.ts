@@ -227,6 +227,26 @@ it("failed files and a canceled batch are no errors, and the caller hears how fa
   expect(seen).toHaveLength(5); // it had ended, so nobody was asked
 });
 
+it("waits on in a state that only the other kind ends in", async () => {
+  const ends = { jobs: ["finished", "succeeded"], batches: ["succeeded", "failed", "finished"] };
+  const { novitora, seen } = await setup((request, response) => {
+    const kind = request.path.startsWith("/v1/jobs/") ? "jobs" : "batches";
+    const status = ends[kind].shift() as string;
+    json(response, 200, kind === "jobs" ? { id: "job_1", status } : batch(status));
+  });
+  expect((await novitora.wait("job_1")).status).toBe("succeeded");
+  expect((await novitora.batches.wait("batch_1")).status).toBe("finished");
+  expect(seen).toHaveLength(5);
+  // What has no id of ours has ended in any of them.
+  const others = [
+    { status: "finished" },
+    { status: "succeeded" },
+    { id: 1, status: "succeeded" },
+    { id: null, status: "finished" },
+  ];
+  expect(others.map(hasEnded)).toEqual([true, true, true, true]);
+});
+
 it("the unfinished batch comes back when the caller's time is over", async () => {
   const { novitora } = await setup((_, response) => json(response, 201, batch("running")));
   const open = await novitora.batches.run("convert", { files: ["file_1"], to: "pdf" }, { maxWait: 0 });

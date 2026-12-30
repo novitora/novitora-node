@@ -156,7 +156,9 @@ export const verifyWebhook = async <Data = Schemas["Job"]>(
 
   try {
     const event: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (typeof event === "object" && event !== null && !Array.isArray(event)) return event as WebhookEvent<Data>;
+    // The id that counts is the one in the header.
+    if (typeof event === "object" && event !== null && !Array.isArray(event))
+      return { ...event, id } as WebhookEvent<Data>;
   } catch {
     // Said below.
   }
