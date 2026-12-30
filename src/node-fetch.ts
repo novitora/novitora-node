@@ -159,6 +159,31 @@ export const nodeFetch: FetchLike = async (url, init) => {
   }
 };
 
+/** What to look at, for the faults that are not on our side. */
+const ADVICE: [codes: RegExp, advice: string][] = [
+  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
+  [
+    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
+    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy",
+  ],
+  [
+    /CERT|^UNABLE_TO_/,
+    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS",
+  ],
+];
+export const nodeReason = (cause: unknown): string => {
+  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
+  // A name with several addresses fails with a list, which says nothing itself.
+  if (inner instanceof AggregateError && !inner.message) inner = inner.errors[0];
+  if (!(inner instanceof Error)) return ".";
+  const { code } = inner as { code?: unknown };
+  const reason = inner.message.trim() || (isText(code) ? code : "");
+  const advice = isText(code) ? ADVICE.find(([codes]) => codes.test(code))?.[1] : undefined;
+  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
+};
+
+const isText = (value: unknown): value is string => typeof value === "string";
+
 /**
  * Deno's own `fetch`. A call that names an encoding itself, as a download does, gets packed bytes there as they came, and
  * the header with them. Before Deno 2.8 they come unpacked, and without the header.

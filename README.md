@@ -337,6 +337,48 @@ job or a batch goes on through a break of five minutes, or for as long as `maxWa
 uses `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and the certificates of the system. A `baseURL` with `http://` sends the key
 and the files unencrypted: that is for a test, or for your own network.
 
+## See what it does
+
+```ts
+const novitora = new Novitora({ onEvent: (event) => console.log(event) });
+```
+
+`onEvent` gets a small object for each thing that happens:
+
+| `type`     | When                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| `run`      | `run()` or `batches.run()` begins or ends: `tool`, `state`, `ms`                            |
+| `call`     | A request has ended, with all its tries: `call`, `status`, `attempts`, `ms`, `request_id`   |
+| `retry`    | A try went wrong and another one follows: `reason`, `wait_ms`                               |
+| `progress` | A file of more than 20 MB is on its way to us, or a result on its way to you: `bytes`, `of` |
+| `job`      | A job or a batch has another `status`                                                       |
+
+All events of one `run()` have the same number in `run`. None has your key, a link, a file name, the value of an option
+or your `reference`. They stay in your program: the library sends none of them to us, and what its requests say stands
+below, in "What a request tells us". New types and new fields can come, so let through what you do not know. When your function throws, the work goes on. The library waits until it returns, so keep it short, but not for a
+promise it gives.
+
+A web page or a Worker needs one more line, so that all others stay small:
+
+```ts
+import "@novitora/sdk/events";
+```
+
+`NOVITORA_LOG=debug` in the environment writes the same as lines to the standard error output, without a change in your
+code (Node.js, Bun and Deno).
+
+For OpenTelemetry install `@opentelemetry/api`. A `run()` becomes a span, with one for each request below it, and below
+that one for each try:
+
+```ts
+import { openTelemetry } from "@novitora/sdk/otel";
+
+const traced = new Novitora({ onEvent: openTelemetry() });
+```
+
+Writing to us about an error? `JSON.stringify(errorReport(error))` has what we need to look for it (the version, the
+request, its id, how many tries), and nothing secret either.
+
 ## What a request tells us
 
 The library calls Novitora only when your program does. With a request it says:

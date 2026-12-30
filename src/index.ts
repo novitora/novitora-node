@@ -23,11 +23,14 @@ export {
   ServerError,
   WebhookVerificationError,
 } from "./errors.js";
+export type { CallEvent, JobEvent, NovitoraEvent, ProgressEvent, RetryEvent, RunEvent } from "./events.js";
 export type { FileInput, LazyFile } from "./files.js";
 export type { components, operations, paths } from "./generated/openapi.js";
 export { API_SPEC_VERSION } from "./generated/spec-version.js";
 export type { BatchInputs, ToolData, ToolInputs } from "./generated/tools.js";
 export type { Page, Pages } from "./pages.js";
+export type { ErrorReport } from "./report.js";
+export { errorReport } from "./report.js";
 export type { FetchLike } from "./runtime.js";
 export type { ClientOptions, RequestOptions } from "./transport.js";
 export { VERSION } from "./version.js";

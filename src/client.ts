@@ -27,6 +27,7 @@ import {
   Transport,
 } from "./transport.js";
 import { deadline, HOLD_SECONDS, hasEnded, JOB, now, secondsLeft, type WaitOptions, waitFor } from "./wait.js";
+import { asRun, workOf } from "./watch.js";
 
 type Schemas = components["schemas"];
 
@@ -62,7 +63,8 @@ class FilesWithUpload extends Files {
   ): Promise<FileObject> {
     const key = repeatKeyOf(options);
     const opened = await openFile(file, "file");
-    return keyed(key, () => sendFile(this.#client, opened, key, uploadLimiter(this.#uploads), options));
+    const own = this.#client.asOne(options);
+    return keyed(key, () => sendFile(this.#client, opened, key, uploadLimiter(this.#uploads), own));
   }
 }
 
@@ -84,9 +86,10 @@ class FontsWithAdd extends Fonts {
   async add(input: Schemas["FontInput"], options: RequestOptions = {}): Promise<Schemas["Font"]> {
     const key = repeatKeyOf(options);
     return keyed(key, async () => {
-      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), options);
+      const own = this.#client.asOne(options);
+      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), own);
       const call: CallSpec = { method: "POST", path: "/v1/fonts", takesKey: true, ...carried(body) };
-      return this.#client.json<Schemas["Font"]>(call, { ...options, idempotencyKey: key });
+      return this.#client.json<Schemas["Font"]>(call, { ...own, idempotencyKey: key });
     });
   }
 }
@@ -151,11 +154,14 @@ export class Novitora {
     options?: WaitOptions,
   ): Promise<Job>;
   async run(tool: string, input: Record<string, unknown>, options: WaitOptions = {}): Promise<Job> {
-    const { maxWait, onUpdate, ...plain } = options;
-    const until = deadline(maxWait);
-    const job = await this.#start(tool, input, plain, until);
-    onUpdate?.(job);
-    return this.#wait(job, options, until);
+    const until = deadline(options.maxWait);
+    const own = this.#client.asOne(options);
+    return asRun(tool, own, async () => {
+      const { maxWait: _, onUpdate, ...plain } = own;
+      const job = await this.#start(tool, input, plain, until);
+      onUpdate?.(job);
+      return this.#wait(job, own, until);
+    });
   }
 
   /** Starts a tool and gives the job at once, usually `queued`. `wait(job)` waits for it later, also from another program. */
@@ -175,15 +181,15 @@ export class Novitora {
     const known = typeof job === "string" ? undefined : job;
     const id = typeof job === "string" ? job : job?.id;
     if (typeof id !== "string") throw new NovitoraError("wait() takes a job, or its id.");
-    return (await this.#wait(known, options, until, id)) as Job<Name>;
+    return (await this.#wait(known, this.#client.asOne(options), until, id)) as Job<Name>;
   }
 
   /**
    * Fetches a result: of a job (a ZIP when it made several files), of a batch (a ZIP) or one file. It uses the link, or the API itself
    * when there is none, and goes on where it stopped when the connection breaks.
    */
-  download(source: DownloadSource, options: RequestOptions = {}): Promise<Download> {
-    return download(this.#client, source, options);
+  async download(source: DownloadSource, options: RequestOptions = {}): Promise<Download> {
+    return download(this.#client, source, this.#client.asOne(options));
   }
 
   /** Any call of the API, also one that is newer than this library. */
@@ -217,8 +223,9 @@ export class Novitora {
       throw new NovitoraError("The second value is an object with the tool's fields.");
     const path = `/v1/tools/${segment(tool)}`;
     const key = repeatKeyOf(options);
+    const own = this.#client.asOne(options);
     return keyed(key, async () => {
-      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), options);
+      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), own);
       const hold = Math.min(HOLD_SECONDS, secondsLeft(until)); // of what the uploads have left over
       const call: CallSpec = {
         method: "POST",
@@ -227,7 +234,9 @@ export class Novitora {
         ...carried(body),
         ...(hold > 0 ? { query: { wait: hold }, hold } : {}),
       };
-      return this.#client.json<Job>(call, { ...options, idempotencyKey: key });
+      const job = await this.#client.json<Job>(call, { ...own, idempotencyKey: key });
+      workOf(own)?.status(job);
+      return job;
     });
   }
 

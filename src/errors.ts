@@ -10,6 +10,8 @@ type BatchObject = components["schemas"]["Batch"];
 
 /** Where an error keeps the names of its classes, the same place in every copy of this library. */
 const KINDS = Symbol.for("novitora.kinds");
+/** Where it keeps the request that failed, also the same in every copy. */
+export const FACTS: unique symbol = Symbol.for("novitora.facts") as never;
 interface Kind {
   readonly kind: string;
 }
@@ -106,7 +108,7 @@ export class APIError extends NovitoraError {
     this.param = textIn(detail?.param);
     this.retryable = typeof detail?.retryable === "boolean" ? detail.retryable : didNothing(status) || isBroken(status);
     this.docsUrl = textIn(detail?.docs_url);
-    this.requestId = textIn(detail?.request_id) ?? textIn(headers.get("request-id") ?? headers.get("cf-ray"));
+    this.requestId = textIn(detail?.request_id) ?? requestIdOf(headers);
     this.retryAfter = retryAfterSeconds(headers);
   }
 
@@ -241,6 +243,9 @@ export class WebhookVerificationError extends NovitoraError {
   static override readonly kind: string = "WebhookVerificationError";
   override name = "WebhookVerificationError";
 }
+
+export const requestIdOf = (headers: Headers): string | undefined =>
+  textIn(headers.get("request-id") ?? headers.get("cf-ray"));
 
 const detailOf = (body: unknown): Partial<ErrorDetail> | undefined => {
   const error = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined;

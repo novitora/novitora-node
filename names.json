@@ -14,9 +14,12 @@
     "batches.wait",
     "verifyWebhook",
     "handleWebhook",
-    "request"
+    "request",
+    "errorReport",
+    "openTelemetry"
   ],
   "options": ["idempotencyKey", "maxWait", "signal", "timeout", "retries", "headers", "onUpdate"],
+  "events": ["onEvent", "run", "call", "retry", "progress", "job"],
   "calls": {
     "listTools": "tools.list",
     "getTool": "tools.get",

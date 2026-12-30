@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import type { NovitoraEvent, openEvents } from "./events.js";
+
 /** What the library needs from `fetch`. The global one fits; so does any other with these few options. */
 export type FetchLike = (
   url: string,
@@ -15,10 +17,17 @@ export type FetchLike = (
 
 /**
  * The part that differs between places to run in. The Node.js build replaces `fetch` with one that uses the
- * system's proxy and certificates (see `node-fetch.ts`); everywhere else it is the global one.
+ * system's proxy and certificates (see `node-fetch.ts`); everywhere else it is the global one. And it has the
+ * events at hand, with a log that `NOVITORA_LOG=debug` switches on (see `node-log.ts`).
  */
-export const runtime: { fetch: FetchLike | undefined } = {
+export const runtime: {
+  fetch: FetchLike | undefined;
+  events?: (onEvent?: (event: NovitoraEvent) => void) => ReturnType<typeof openEvents>;
+  /** Why a connection failed, to go on after `The connection to … failed`. Node.js can say more about it. */
+  reason: (cause: unknown) => string;
+} = {
   fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : undefined,
+  reason: (cause) => (cause instanceof Error && cause.message ? `: ${cause.message}` : "."),
 };
 
 /** Such as `Node.js/26`, `Cloudflare-Workers` or the long text of a browser, and empty where nobody says. */

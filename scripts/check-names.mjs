@@ -36,6 +36,7 @@ const namesOf = (read) => {
   const names = [
     ...table.helpers,
     ...table.options.map((one) => `option ${one}`),
+    ...(table.events ?? []).map((one) => `event ${one}`),
     ...Object.values(table.calls).filter(Boolean),
   ];
   for (const file of ["src/index.ts", "src/node.ts", "src/webhook-handlers.ts"]) {

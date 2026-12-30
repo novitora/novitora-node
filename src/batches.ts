@@ -9,6 +9,7 @@ import { Batches } from "./generated/resources.js";
 import type { BatchInputs } from "./generated/tools.js";
 import { type CallSpec, keyed, type RequestOptions, repeatKeyOf, segment, type Transport } from "./transport.js";
 import { BATCH, deadline, type WaitOptions, waitFor } from "./wait.js";
+import { asRun, workOf } from "./watch.js";
 
 /** Many jobs of one tool, started with one call. `counts` says how many of them succeeded, `failures` why others did not. */
 export type Batch = components["schemas"]["Batch"];
@@ -42,11 +43,14 @@ export class BatchesWithRun extends Batches {
     options?: WaitOptions<Batch>,
   ): Promise<Batch>;
   async run(tool: string, input: Record<string, unknown>, options: WaitOptions<Batch> = {}): Promise<Batch> {
-    const { maxWait, onUpdate, ...plain } = options;
-    const until = deadline(maxWait);
-    const batch = await this.#start(tool, input, plain);
-    onUpdate?.(batch);
-    return waitFor(this.#client, BATCH, batch, options, until);
+    const until = deadline(options.maxWait);
+    const own = this.#client.asOne(options);
+    return asRun(tool, own, async () => {
+      const { maxWait: _, onUpdate, ...plain } = own;
+      const batch = await this.#start(tool, input, plain);
+      onUpdate?.(batch);
+      return waitFor(this.#client, BATCH, batch, own, until);
+    });
   }
 
   /** Starts a batch and gives it at once, when its files are sent. `wait(batch)` waits for it later. */
@@ -63,9 +67,10 @@ export class BatchesWithRun extends Batches {
   /** Waits for a batch, given as it is or by its id, also from another program. The same rules as `run()`. */
   async wait(batch: Batch | string, options: WaitOptions<Batch> = {}): Promise<Batch> {
     const until = deadline(options.maxWait);
+    const own = this.#client.asOne(options);
     return typeof batch === "string"
-      ? waitFor(this.#client, BATCH, undefined, options, until, batch)
-      : waitFor(this.#client, BATCH, batch, options, until);
+      ? waitFor(this.#client, BATCH, undefined, own, until, batch)
+      : waitFor(this.#client, BATCH, batch, own, until);
   }
 
   async #start(tool: string, input: Record<string, unknown>, options: RequestOptions): Promise<Batch> {
@@ -73,10 +78,13 @@ export class BatchesWithRun extends Batches {
       throw new NovitoraError("The second value is an object with `files` and the tool's options, or with `jobs`.");
     const path = `/v1/batches/${segment(tool)}`;
     const key = repeatKeyOf(options);
+    const own = this.#client.asOne(options);
     return keyed(key, async () => {
-      const json = await prepareBatch(this.#client, input, key, uploadLimiter(this.#uploads), options);
+      const json = await prepareBatch(this.#client, input, key, uploadLimiter(this.#uploads), own);
       const call: CallSpec = { method: "POST", path, takesKey: true, json, patient: true };
-      return this.#client.json<Batch>(call, { ...options, idempotencyKey: key });
+      const batch = await this.#client.json<Batch>(call, { ...own, idempotencyKey: key });
+      workOf(own)?.status(batch);
+      return batch;
     });
   }
 }

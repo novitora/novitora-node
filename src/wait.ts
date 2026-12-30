@@ -14,6 +14,7 @@ import {
   sleep,
   type Transport,
 } from "./transport.js";
+import { Watch, workOf } from "./watch.js";
 
 export interface WaitOptions<Thing = Job> extends RequestOptions {
   /**
@@ -91,18 +92,29 @@ const askUntil = async <T extends Running>(
   let heard = now();
   let failed = 0;
   let holds = true;
+  let watch: Watch | undefined;
+  let failure: unknown;
   try {
     while (!thing || !hasEnded(thing)) {
       const asked = now();
       const left = until - asked;
-      if (thing && left <= 0) return thing;
+      if (thing && left < 1) return thing; // a timer can ring a bit early
       // A second less than what is left, so that the answer is here before the time is over.
       const hold = holds ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1000) - 1)) : 0;
       const limit = Math.min(hold * 1000 + GRACE_MS, left);
       let pause = 0;
+      watch ??= new Watch(plain);
+      const own = watch;
       try {
         thing = await client.send(
-          { method: "GET", path, ...(hold > 0 ? { query: { wait: hold } } : {}), attempt: failed + 1, isStep: true },
+          {
+            method: "GET",
+            path,
+            ...(hold > 0 ? { query: { wait: hold } } : {}),
+            attempt: failed + 1,
+            isStep: true,
+            watch,
+          },
           // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
           { ...plain, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
           async (response) => {
@@ -110,9 +122,12 @@ const askUntil = async <T extends Running>(
             return (await client.readObject(response)) as T;
           },
         );
+        own.end();
+        watch = undefined;
         heard = now();
         failed = 0;
       } catch (error) {
+        failure = error;
         // The time that ran out is the caller's, so this is no break: also not where a break is an error.
         if (thing && limit === left && error instanceof APITimeoutError) return thing;
         const answer = error instanceof APIError ? error : undefined;
@@ -126,9 +141,17 @@ const askUntil = async <T extends Running>(
         // Whoever set a time gets the job when it is over, as it was when it was last read.
         const isOpen = until === Number.POSITIVE_INFINITY;
         if ((isOpen || !thing) && now() + pause >= (isOpen ? heard + PATIENCE_MS : until)) throw error;
-        await sleep(Math.min(pause, Math.max(0, until - now())), options.signal);
+        const rest = Math.max(0, until - now());
+        if (thing && pause >= rest) {
+          own.end(error); // there is no next try
+          await sleep(rest, options.signal);
+          return thing;
+        }
+        own.again(error, pause);
+        await sleep(pause, options.signal);
         continue;
       }
+      workOf(plain)?.status(thing);
       onUpdate?.(thing);
       if (hasEnded(thing)) break;
       // Also a server that answers at once and names no pause is not asked more than once a second.
@@ -136,8 +159,11 @@ const askUntil = async <T extends Running>(
       await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
     }
   } catch (error) {
+    failure = error;
     if (error instanceof NovitoraError) note(error, thing ?? ({ id } as T)); // not read yet, but it is there and paid
     throw error;
+  } finally {
+    watch?.end(failure); // also when the caller's time was over
   }
   return thing;
 };
