@@ -204,8 +204,9 @@ const begin = async (
       if (whole) size ??= Number(whole);
       if (size === null) throw new NovitoraError("The server does not say how much of the file is missing.");
     }
-    if (received > 0) return;
+    // Also of a later answer: when that one breaks, nobody knows whether the bytes from it are right.
     packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity|,/gi, ""));
+    if (received > 0) return;
     const length = headers.get("content-length");
     const told = length !== null && !packed && status !== 206 ? Number(length) : null;
     size ??= told;

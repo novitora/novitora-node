@@ -436,6 +436,11 @@ it.each([200, 206])(
 
 const MARK = { etag: '"1"' };
 const PART = { ...MARK, "content-range": "bytes 500-299999/300000" };
+const PACKED = { ...MARK, "content-encoding": "gzip" };
+const damaged = gzipSync(content);
+damaged.writeUInt32LE(1, damaged.length - 8); // its checksum
+const thenGood = (response: ServerResponse, count: number) =>
+  count === 2 ? response.writeHead(200, PACKED).end(damaged) : response.writeHead(200, MARK).end(content);
 const someOf = ({ req }: ServerResponse) => {
   const from = Number(req.headers.range?.match(/\d+/)?.[0]);
   return { ...MARK, "content-range": `bytes ${from}-${from + 3}/*` };
@@ -443,27 +448,31 @@ const someOf = ({ req }: ServerResponse) => {
 it.each([
   ["another file: nothing says which one it is", {}, undefined, "broke off", 1],
   ["one that is much the same", { etag: 'W/"1"' }, undefined, "broke off", 1],
-  ["packed bytes", { ...MARK, "content-encoding": "gzip" }, undefined, "broke off", 1],
+  ["packed bytes", PACKED, undefined, "broke off", 1],
   ["another part", MARK, (r) => r.writeHead(206, PART).write(content.subarray(500)), "another part", 2],
   ["a part of nobody knows how much", MARK, (r) => r.writeHead(206, someOf(r)).end("some"), "how much", 2],
+  ["one that is packed and damaged", MARK, thenGood, "broke off", 2],
   ["less than there was", MARK, (r) => r.writeHead(200, MARK).end(content.subarray(0, 500)), "broke off", 3],
-] as [string, Record<string, string>, ((response: ServerResponse) => void) | undefined, string, number][])(
-  "a download that broke off never goes on with %s",
-  async (_, headers, next, message, times) => {
-    let last: ServerResponse | undefined;
-    const { novitora, seen, url } = await setup((_request, response, count) => {
-      last = response;
-      if (count > 1 && next) return next(response);
-      response.writeHead(200, headers).write("content-encoding" in headers ? gzipSync(content) : content);
-      cut = { at: 1000, response };
-    });
-    await expect(save(watched(novitora.download(result(url) as never)), folder)).rejects.toThrow(message);
-    expect(seen).toHaveLength(times);
-    expect(await readdir(folder)).toEqual([]);
-    // An answer that nobody reads would keep its connection.
-    await vi.waitFor(() => expect(last?.closed).toBe(true), 20_000);
-  },
-);
+] as [
+  string,
+  Record<string, string>,
+  ((response: ServerResponse, count: number) => void) | undefined,
+  string,
+  number,
+][])("a download that broke off never goes on with %s", async (_, headers, next, message, times) => {
+  let last: ServerResponse | undefined;
+  const { novitora, seen, url } = await setup((_request, response, count) => {
+    last = response;
+    if (count > 1 && next) return next(response, count);
+    response.writeHead(200, headers).write("content-encoding" in headers ? gzipSync(content) : content);
+    cut = { at: 1000, response };
+  });
+  await expect(save(watched(novitora.download(result(url) as never)), folder)).rejects.toThrow(message);
+  expect(seen).toHaveLength(times);
+  expect(await readdir(folder)).toEqual([]);
+  // An answer that nobody reads would keep its connection.
+  await vi.waitFor(() => expect(last?.closed).toBe(true), 20_000);
+});
 
 const FIRST = "bytes 0-999/300000";
 it.each([
