@@ -1,0 +1,24 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.8.0-rc.1",
+  "commit": "496e01dcd4a6faae28be5c4994139a58f7b55f46",
+  "files": {
+    "novitora-sdk-1.8.0-rc.1.tgz": "sha512-SO5mqYPTEBP6/aSGeaA3iAcBQBOiyqJMq25jPuBp7qP/MDv5cpiPT2Elf2w0SYGTX9jWcMoWgQp/FntKHQdnfA=="
+  },
+  "pull_requests": {
+    "25": "the build runs apart from the tools that release it",
+    "33": "a version waits until we have built it once more outside GitHub"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/dependabot.yml",
+    ".github/workflows/actions.lock",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/security.yml",
+    ".github/workflows/spec-drift.yml"
+  ],
+  "signed_at": "2026-12-30T09:00:36Z",
+  "key": "novitora-2026-1"
+}
