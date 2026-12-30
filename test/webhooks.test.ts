@@ -57,6 +57,12 @@ describe("lets in", () => {
   });
 });
 
+it.each([undefined, null, "", "evt_2"])("gives the id of the header when the body says %j", async (other) => {
+  const bare = JSON.stringify({ id: other, type: "job.succeeded", data: { id: "job_1" } });
+  const event = await verifyWebhook(bare, headers(v1(secret, bare)), { secret, now });
+  expect(event).toEqual({ id, type: "job.succeeded", data: { id: "job_1" } });
+});
+
 describe("refuses", () => {
   it.each([
     ["another secret", body, headers(v1(secretOf("wrong"))), { secret }],

@@ -37,6 +37,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
 - **Text is never a path.** `file` takes links and ids as text; a file of the disk only through `fromPath()`. Otherwise
   an address from a stranger could send a server's own files.
 - **The key goes to `baseURL` only,** never along a redirect, to an upload address or to a result link.
+- **What a request tells** stands in the README, word for word: which try it is, and how the calls before it ended
+  (`src/last-calls.ts`). Only numbers, words from its two lists and our own request id, only to `baseURL`, not from a web
+  page, and nothing of the second part with `telemetry: false`. No request is ever made for it.
 - **Newer than this library:** unknown tools, fields, states and codes pass through. Never add a list of formats.
 - **Web pages:** nothing from Node.js in what `src/index.ts` loads, and no header of ours inside a page. What needs a
   disk or a socket stands in `src/node.ts` and `src/node-fetch.ts`.
@@ -62,9 +65,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
 ## Layout
 
 `src/client.ts` run, start, upload, download · `src/batches.ts` the same for many files · `src/wait.ts` waiting for a
-job or a batch · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
-file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call · `src/webhook-handlers.ts` what
-frameworks take ·
+job or a batch · `src/transport.ts` requests, repeats, the key · `src/last-calls.ts` how the calls before ended ·
+`src/files.ts` what a file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check
+of a call · `src/webhook-handlers.ts` what frameworks take ·
 `src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
 `test/live/` the list every language runs · `test/frameworks/` a program for each framework · `scripts/release/` the
 number, the build and the parts of a release, with their tests.

@@ -13,6 +13,7 @@ import {
   quoted,
   retryAfterSeconds,
 } from "./errors.js";
+import { type Kind, LastCalls } from "./last-calls.js";
 import { checkNames } from "./options.js";
 import { env, type FetchLike, inWebPage, runtime, surroundings } from "./runtime.js";
 import { VERSION } from "./version.js";
@@ -55,6 +56,10 @@ export interface ClientOptions {
   headers?: Record<string, string> | undefined;
   /** Your product's name and version, such as `my-plugin/1.2.0`. It stands before ours in `User-Agent`. */
   userAgent?: string | undefined;
+  /**
+   * `false`: requests no longer say how the ones before them ended. The README names all that they say otherwise.
+   */
+  telemetry?: boolean | undefined;
   /** Allows an API key in a web page. Leave it off: every visitor could copy it. Give the page a pass instead. */
   dangerouslyAllowBrowser?: boolean | undefined;
 }
@@ -79,6 +84,7 @@ const CLIENT_OPTIONS = {
   fetch: true,
   headers: true,
   userAgent: true,
+  telemetry: true,
   dangerouslyAllowBrowser: true,
 } satisfies Record<keyof ClientOptions, true>;
 const REQUEST_OPTIONS = {
@@ -113,6 +119,10 @@ export interface CallSpec {
   patient?: boolean;
   /** Seconds the API may hold the answer. They come on top of the time limit. */
   hold?: number;
+  /** Which try this is, for a call whose repeats are counted outside. */
+  attempt?: number;
+  /** A step of something bigger, such as one part of an upload, that is told of as a whole (`calls`). */
+  isStep?: boolean;
 }
 
 /** What a header can hold. */
@@ -186,6 +196,8 @@ export const keyed = async <T>(key: string | undefined, work: () => Promise<T>):
 
 export class Transport {
   readonly baseURL: string;
+  /** How the calls before this one ended. */
+  readonly calls: LastCalls;
   // Really private: whoever prints the client must not print the key.
   readonly #apiKey: ClientOptions["apiKey"];
   readonly #headers: Record<string, string>;
@@ -224,6 +236,7 @@ export class Transport {
     this.fetch = chosen;
     this.#headers = options.headers ?? {};
     this.userAgent = [options.userAgent, `novitora-node/${VERSION} (${surroundings()})`].filter(Boolean).join(" ");
+    this.calls = new LastCalls(options.telemetry !== false && !inWebPage());
     this.guarded = inWebPage() && !options.dangerouslyAllowBrowser;
     if (typeof this.#apiKey === "string") this.checkKey(this.#apiKey);
   }
@@ -358,7 +371,36 @@ export class Transport {
   ): Promise<T> {
     // One key for the call as a whole, so all its tries are the same piece of work.
     const key = call.takesKey ? repeatKeyOf(options) : undefined;
-    return keyed(key, () => this.tries(call, options, read, key));
+    if (call.isStep) return keyed(key, () => this.tries(call, options, read, key));
+    return this.told(call, (note) =>
+      keyed(key, () =>
+        this.tries(
+          call,
+          options,
+          (response, opened, tried) => {
+            note(response);
+            return read(response, opened, tried);
+          },
+          key,
+        ),
+      ),
+    );
+  }
+
+  /** Does a call of one request, and keeps how it ended. */
+  private async told<T>(call: CallSpec, work: (note: (response: Response) => void) => Promise<T>): Promise<T> {
+    const end = this.calls.begin(kindOf(call));
+    let id: string | null = null;
+    try {
+      const result = await work((response) => {
+        id = response.headers.get("request-id");
+      });
+      end(undefined, id);
+      return result;
+    } catch (error) {
+      end(error, id);
+      throw error;
+    }
   }
 
   private async tries<T>(
@@ -374,7 +416,10 @@ export class Transport {
     if (call.json !== undefined) headers["content-type"] = "application/json";
     if (key !== undefined) headers["idempotency-key"] = key;
     // Browsers ask the API for permission before they send a header of ours, so a page sends none.
-    if (!inWebPage()) headers["user-agent"] = this.userAgent;
+    const isPage = inWebPage();
+    if (!isPage) headers["user-agent"] = this.userAgent;
+    // Only where the key goes: no other address hears which try this is, or how the calls before it ended.
+    const tells = own && call.auth !== false && !isPage;
     // A slip, not a broken connection. Without the value: it can be a key of the caller's gateway.
     for (const [name, value] of Object.entries(headers)) {
       if (value === undefined) throw new NovitoraError(`The header ${JSON.stringify(name)} has no value.`);
@@ -391,9 +436,14 @@ export class Transport {
     const began = performance.now();
     let mayBeDone = false; // by a try whose answer got lost
 
-    for (let tried = 1; ; tried++) {
+    for (let tried = 1, sent = call.attempt ?? 1; ; tried++, sent++) {
       if (options.signal?.aborted) throw new AbortError();
       if (own && call.auth !== false) headers.authorization = `Bearer ${await this.key()}`;
+      const told = tells ? this.calls.take() : [];
+      delete headers["novitora-last-call"];
+      if (told.length > 0) headers["novitora-last-call"] = told.join(", ");
+      if (tells && sent > 1) headers["novitora-attempt"] = String(Math.min(sent, 99));
+      let isAnswered = false;
       const clock = new AbortController();
       const timer = setTimeout(() => clock.abort(), limit);
       const opened = () => clearTimeout(timer);
@@ -408,6 +458,7 @@ export class Transport {
           signal,
           redirect: "manual",
         });
+        isAnswered = true;
         if (own) this.warn(call, response.headers);
         if (response.ok) return await read(response, opened, tried);
         const answer = await this.readAnswer(response).catch(() => undefined);
@@ -427,6 +478,8 @@ export class Transport {
         if (options.signal?.aborted) throw new AbortError();
         if (cause instanceof NovitoraError) throw cause;
         const late = clock.signal.aborted;
+        // What ran out of time has most likely arrived, and nothing is told twice.
+        if (!isAnswered && !late) this.calls.giveBack(told);
         if (!always || tried >= tries) {
           const { host } = new URL(url); // no more of it: a link to a result needs no key
           throw late
@@ -471,6 +524,9 @@ export class Transport {
     );
   }
 }
+
+const kindOf = ({ method, path }: CallSpec): Kind =>
+  method === "POST" && /^\/v1\/(tools|batches)\/[^/]+$/.test(path) ? "start" : "other";
 
 /** All of them as one. Names that differ only in upper and lower case are the same header, and the last one counts. */
 const lower = (all: (Record<string, string> | undefined)[]): Record<string, string> =>

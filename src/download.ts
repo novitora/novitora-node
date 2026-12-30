@@ -4,6 +4,7 @@
 import { safeName } from "./clean.js";
 import { AbortError, APIConnectionError, APIError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
+import { type Ending, endsAs } from "./last-calls.js";
 import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
 
 type Schemas = components["schemas"];
@@ -92,7 +93,7 @@ const placeOf = async (
   const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
   const thing: Exclude<DownloadSource, string> = isRead
     ? source
-    : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}` }, options);
+    : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}`, isStep: true }, options);
 
   origin.thing = thing;
   if ("counts" in thing) {
@@ -140,15 +141,18 @@ const about = ({ thing }: Origin, error: unknown): unknown => {
   return error;
 };
 
+/** A download ends with the last of its bytes, not with the first. */
 export const download = async (
   client: Transport,
   source: DownloadSource,
   options: RequestOptions,
 ): Promise<Download> => {
   const origin: Origin = { thing: typeof source === "string" ? { id: source } : source };
+  const end = client.calls.begin("download");
   try {
-    return await begin(client, source, options, origin);
+    return await begin(client, source, options, origin, end);
   } catch (error) {
+    end(error);
     throw about(origin, error);
   }
 };
@@ -158,15 +162,20 @@ const begin = async (
   source: DownloadSource,
   options: RequestOptions,
   origin: Origin,
+  end: Ending,
 ): Promise<Download> => {
   const { call, file } = await placeOf(client, source, options, origin);
   // Packed bytes would have other places than those a broken download asks for again.
-  const plain = { ...call, headers: { "accept-encoding": "identity" } };
-  const open = (from: number, mark: string | null, own = options) =>
+  const plain = { ...call, isStep: true, headers: { "accept-encoding": "identity" } };
+  const ask = (from: number, mark: string | null, own = options, attempt = 1) =>
     client.send(
       from === 0
-        ? plain
-        : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...(mark ? { "if-range": mark } : {}) } },
+        ? { ...plain, attempt }
+        : {
+            ...plain,
+            attempt,
+            headers: { ...plain.headers, range: `bytes=${from}-`, ...(mark ? { "if-range": mark } : {}) },
+          },
       own,
       async (response, opened, before) => {
         opened();
@@ -222,13 +231,13 @@ const begin = async (
       check(response);
     } catch (error) {
       await response.body?.cancel().catch(() => {});
-      throw error;
+      throw endsAs("damaged", error);
     }
     reader = response.body?.getReader();
     since = received;
   };
 
-  const first = await open(0, null);
+  const first = await ask(0, null);
   await take(first);
 
   // Counts the tries itself, so the request below it is sent once each time.
@@ -245,7 +254,7 @@ const begin = async (
       await sleep(pause, options.signal);
       tried++;
       try {
-        return await open(received, strong, { ...options, retries: false });
+        return await ask(received, strong, { ...options, retries: false }, tried);
       } catch (error) {
         last = error;
       }
@@ -277,7 +286,7 @@ const begin = async (
         }
         if (bytes.length === 0) continue;
         received += bytes.length;
-        if (size !== null && received > size) throw notTheResult(`more than its ${size} bytes came`);
+        if (size !== null && received > size) throw endsAs("damaged", notTheResult(`more than its ${size} bytes came`));
         if (received - since >= PROGRESS) tried = 1;
         if (hasEnd()) {
           const piece = bytes.slice(-ZIP_END);
@@ -303,12 +312,15 @@ const begin = async (
     {
       async pull(controller) {
         const bytes = await readOn().catch((error) => {
+          end(error);
           throw about(origin, error);
         });
-        if (bytes) controller.enqueue(bytes);
-        else controller.close();
+        if (bytes) return controller.enqueue(bytes);
+        end();
+        controller.close();
       },
       async cancel(reason) {
+        end(new AbortError());
         await reader?.cancel(reason);
       },
     },
