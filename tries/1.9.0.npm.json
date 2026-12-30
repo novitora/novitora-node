@@ -1,0 +1,14 @@
+{
+  "kind": "try",
+  "package": "@novitora/sdk",
+  "version": "1.9.0",
+  "source": "npm",
+  "files": {
+    "novitora-sdk-1.9.0.tgz": "sha512-Cd6vo2QnVdQUnlkg1B960VG+sArfn54Eij0dc9Wzz++qnuh3U+P4GD7Yw2bdeZnhq7mWUd1acBMwmAhpOzgrJw=="
+  },
+  "result": "green",
+  "says": "",
+  "started_at": "2026-12-30T11:28:19Z",
+  "seconds": 9,
+  "key": "novitora-2026-1"
+}
