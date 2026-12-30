@@ -24,6 +24,9 @@ export const runtime: { fetch: FetchLike | undefined } = {
 /** Such as `Node.js/26`, `Cloudflare-Workers` or the long text of a browser, and empty where nobody says. */
 const agent = (): string => (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ?? "";
 
+/** True in Deno and in Supabase, which is made of it. */
+export const inDeno = (): boolean => /^Deno\//.test(agent());
+
 /** True inside a web page or a web worker, where every visitor can read what the code holds. */
 export const inWebPage = (): boolean => {
   const scope = globalThis as { document?: unknown; window?: unknown; WorkerGlobalScope?: unknown };

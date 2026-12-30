@@ -9,7 +9,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import * as tls from "node:tls";
 import * as zlib from "node:zlib";
 import { NovitoraError } from "./errors.js";
-import type { FetchLike } from "./runtime.js";
+import { type FetchLike, inDeno, runtime } from "./runtime.js";
 
 // Company networks send everything through a proxy, and many open the encryption with a certificate that only the
 // system knows. Node's own `fetch` sees neither unless the program is started with special switches. This one takes the
@@ -95,13 +95,14 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
     const agent = (secure ? secureAgent : plainAgent) as http.Agent;
     closeQuiet(agent, QUIET_MS);
     const size = body === undefined ? undefined : typeof body === "string" ? Buffer.byteLength(body) : body.size;
-    const sent = { ...headers, ...(size === undefined ? {} : { "content-length": String(size) }) };
     const request = (secure ? https : http).request(url, {
       method,
-      headers: sent,
       agent,
       ...(signal ? { signal } : {}),
     });
+    // Not among the options above: with NODE_DEBUG=net Node.js prints those, and the key would stand in the log.
+    for (const [name, value] of Object.entries(headers)) request.setHeader(name, value);
+    if (size !== undefined) request.setHeader("content-length", size);
     let answered = false;
     request.once("response", (message) => {
       answered = true;
@@ -152,4 +153,13 @@ export const nodeFetch: FetchLike = async (url, init) => {
     if (!knewSystem && code && UNKNOWN_SIGNER.has(code) && useSystemCertificates()) return once(url, init);
     throw error;
   }
+};
+
+/**
+ * Makes `nodeFetch` the one that the library sends with. Not in Deno, where only its own `fetch` can be relied on when a
+ * call is stopped or its answer gets lost. And only where an answer can be made at all: the made-up browser of Jest has no
+ * `Response`, and there the library says that it needs a `fetch`.
+ */
+export const sendWithNode = (): void => {
+  if (!inDeno() && typeof Response === "function") runtime.fetch = nodeFetch;
 };

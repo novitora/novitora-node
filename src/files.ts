@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { oneLine } from "./clean.js";
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
-import { jsonOf, type RequestOptions, type Transport, uploadKey } from "./transport.js";
+import { jsonOf, type RequestOptions, segment, type Transport, uploadKey } from "./transport.js";
 
 type FileObject = components["schemas"]["FileObject"];
 
@@ -30,7 +31,7 @@ export type FileInput = string | { readonly id: string } | Blob | Uint8Array | A
 const REFERENCE = /^(https?:\/\/|data:|[a-z]+_[A-Za-z0-9]+$)/i;
 /** Files up to this size go through the API in one request, bigger ones in parts. It never changes: a repeat with the
  * same key has to be the same request, also from a newer version of this library. */
-const ONE_REQUEST = 20 * 1024 * 1024;
+export const ONE_REQUEST = 20 * 1024 * 1024;
 /** Parts sent at the same time, over all files of one run, and over all runs of a client too. With more of them on a
  * slow line, each would be so slow that it runs into its time limit. */
 const AT_ONCE = 4;
@@ -131,15 +132,28 @@ export const openFile = async (value: unknown, field: string): Promise<OpenedFil
     return { blob: await value.blob(), name };
   }
   if (typeof value === "object" && value !== null && typeof (value as LazyFile).blob === "function") {
-    const file = value as LazyFile;
-    return { blob: await file.blob(), name: isText(file.name) && file.name ? lastPart(file.name) : "file" };
+    const file = value as LazyFile & { [OPEN]?: () => Promise<Pieces> };
+    return {
+      blob: await (file[OPEN] ? file[OPEN]() : file.blob()),
+      name: isText(file.name) && file.name ? lastPart(file.name) : "file",
+    };
   }
   // Only `files.upload()` comes here with something else.
   throw new NovitoraError('files.upload() takes a file: a Blob, bytes, a Response, or fromPath("…").');
 };
 
+/** The bytes of a file, taken piece by piece. A Blob is one. */
+export interface Pieces {
+  readonly size: number;
+  slice(start: number, end: number): Blob | Promise<Blob>;
+}
+
+/** Opens a file of `fromPath()` to send it. The same symbol for `import` and for `require`. */
+export const OPEN = Symbol.for("novitora.open");
+
 export interface OpenedFile {
-  blob: Blob;
+  /** Up to `ONE_REQUEST` always a real Blob. */
+  blob: Pieces;
   name: string;
 }
 
@@ -154,9 +168,10 @@ export const formOf = async (fields: [name: string, value: string | OpenedFile][
       pieces.push(new Blob([`${head}\r\n\r\n${value}\r\n`]));
       continue;
     }
-    const type = /^[\w.+-]+\/[\w.+-]+$/.test(value.blob.type) ? value.blob.type : "application/octet-stream";
+    const blob = value.blob as Blob;
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(blob.type) ? blob.type : "application/octet-stream";
     const start = `${head}; filename="${quoted(value.name)}"\r\nContent-Type: ${type}\r\n\r\n`;
-    pieces.push(new Blob([start]), value.blob, new Blob(["\r\n"]));
+    pieces.push(new Blob([start]), blob, new Blob(["\r\n"]));
   }
   pieces.push(new Blob([`--${boundary}--\r\n`]));
   const form = (parts: BlobPart[]) => new Blob(parts, { type: `multipart/form-data; boundary=${boundary}` });
@@ -190,6 +205,9 @@ const forEach = async <T>(
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   if (failure !== undefined) throw failure;
 };
+
+/** Parts that have to be read into memory go out two at a time, over all files: one can have 50 MB. */
+const inMemory = limiter(2);
 
 /** Sends a file and gives it back as the API sees it. With the same key a repeat goes on where the first one stopped. */
 export const sendFile = async (
@@ -225,10 +243,11 @@ export const sendFile = async (
     let failure: unknown;
     await Promise.all(
       missing.map(async (part) => {
-        const body = blob.slice(part.offset, part.offset + part.size);
-        const call = { method: "PUT", path: part.url, body, headers, auth: false, patient };
         const put = async () => {
           if (expired) return;
+          // Taken only now, when it is its turn: a piece can be in memory.
+          const body = await blob.slice(part.offset, part.offset + part.size);
+          const call = { method: "PUT", path: client.link(part.url), body, headers, auth: false, patient };
           try {
             await client.json(call, { ...options, signal });
           } catch (error) {
@@ -238,7 +257,7 @@ export const sendFile = async (
           }
         };
         try {
-          await limit(put, signal);
+          await (blob instanceof Blob ? limit(put, signal) : inMemory(() => limit(put, signal), signal));
         } catch (error) {
           failure ??= error;
           stop.abort();
@@ -246,7 +265,8 @@ export const sendFile = async (
       }),
     );
     if (failure !== undefined && !expired) throw failure;
-    if (!expired) return client.json<FileObject>({ method: "GET", path: `/v1/files/${uploaded.id}`, patient }, options);
+    if (!expired)
+      return client.json<FileObject>({ method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient }, options);
     if (round >= 5)
       throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
     uploaded = await ask();
@@ -404,7 +424,7 @@ export const prepareBatch = async (
 /** Says which of a thousand files it was, when the API refuses one. */
 const at = (spot: string, name: string, error: unknown): unknown => {
   if (error instanceof InvalidRequestError) {
-    error.message = `${spot} (${name}): ${error.message}`;
+    error.message = oneLine(`${spot} (${name}): ${error.message}`);
     Object.assign(error, { param: spot });
   }
   return error;

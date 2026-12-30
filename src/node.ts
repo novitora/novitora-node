@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { randomBytes } from "node:crypto";
-import { createWriteStream, openAsBlob } from "node:fs";
-import { access, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
+import * as fs from "node:fs"; // all of it, because a name that Deno before 2.7 does not have would keep it from loading
+import { access, chmod, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -11,14 +11,14 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { fileURLToPath } from "node:url";
 import type { Download } from "./download.js";
 import { NovitoraError } from "./errors.js";
-import type { LazyFile } from "./files.js";
-import { nodeFetch } from "./node-fetch.js";
+import { type LazyFile, ONE_REQUEST, OPEN, type Pieces } from "./files.js";
+import { sendWithNode } from "./node-fetch.js";
 import { checkNames } from "./options.js";
-import { runtime } from "./runtime.js";
+import { inDeno } from "./runtime.js";
 
 // The library itself has nothing of Node.js in it, so a web page can load it. This entry adds what needs a disk, and a
 // connection that uses the system's proxy and certificates.
-runtime.fetch = nodeFetch;
+sendWithNode();
 
 export * from "./index.js";
 export { default } from "./index.js";
@@ -44,8 +44,8 @@ const aboutFile = (what: string, cause: unknown): unknown => {
 
 const tryToOpen = async (path: string): Promise<void> => (await open(path)).close();
 
-/** Finds out what it is, and whether it can be read, before anything is sent. */
-const openPath = async (path: string): Promise<Blob> => {
+/** Finds out what it is, and whether it can be read, before anything is sent. Then it is opened. */
+const opened = async <T>(path: string, how: (info: fs.Stats) => Promise<T>): Promise<T> => {
   try {
     // Asked first, because Bun opens a file that is not there, and Node.js opens a folder.
     const info = await stat(path);
@@ -54,24 +54,72 @@ const openPath = async (path: string): Promise<Blob> => {
     // and on Windows, which has more of them and does not say it.
     if (process.platform === "win32") await tryToOpen(path);
     else await access(path, constants.R_OK).catch(() => tryToOpen(path));
-    const blob = await openAsBlob(path);
-    // Older versions of Node.js count only to 4 GiB, and would send the first few bytes of a bigger file.
-    if (info.size >= FOUR_GIB && blob.size !== info.size) {
-      const what = `${JSON.stringify(path)} has ${info.size} bytes`;
-      throw new NovitoraError(`${what}, too many for this version of Node.js to read.`);
-    }
-    return blob;
+    return await how(info);
   } catch (error) {
     throw aboutFile(`The file ${resolve(path)} cannot be read`, error);
   }
 };
 
+const openPath = (path: string): Promise<Blob> =>
+  opened(path, async (info) => {
+    const { size } = info;
+    // Deno before 2.7 has no `openAsBlob`, and a later one has the whole file in memory for it. So there we read it.
+    if (inDeno()) return piecesOf(path, info).slice(0, size);
+    const blob = await fs.openAsBlob(path);
+    // Older versions of Node.js count only to 4 GiB, and would send the first few bytes of a bigger file.
+    if (size >= FOUR_GIB && blob.size !== size) {
+      const what = `${JSON.stringify(path)} has ${size} bytes`;
+      throw new NovitoraError(`${what}, too many for this version of Node.js to read.`);
+    }
+    return blob;
+  });
+
+/** The same to send it. What goes in parts is read part by part, where the runtime does not do that itself. */
+const openToSend = async (path: string): Promise<Pieces> => {
+  const file = inDeno() && (await opened(path, async (info) => piecesOf(path, info)));
+  return file && file.size > ONE_REQUEST ? file : openPath(path);
+};
+
+const piecesOf = (path: string, { size, mtimeMs }: fs.Stats): Pieces => ({
+  size,
+  slice: async (start, end) => {
+    try {
+      const file = await open(path);
+      try {
+        // In small steps, because one big one would be in memory twice.
+        const bytes = new Uint8Array(1024 * 1024);
+        const pieces: Blob[] = [];
+        for (let at = start; at < end; ) {
+          const { bytesRead } = await file.read(bytes, 0, Math.min(bytes.length, end - at), at);
+          if (bytesRead === 0) break;
+          pieces.push(new Blob([bytes.subarray(0, bytesRead)]));
+          at += bytesRead;
+        }
+        const now = await file.stat();
+        if (now.size !== size || now.mtimeMs !== mtimeMs)
+          throw new NovitoraError(`${JSON.stringify(path)} was changed while it was being sent.`);
+        return new Blob(pieces);
+      } finally {
+        await file.close();
+      }
+    } catch (error) {
+      throw aboutFile(`The file ${resolve(path)} cannot be read`, error);
+    }
+  },
+});
+
 /** A file on this machine, for any field that takes a file. It is read piece by piece while it is sent. */
-export const fromPath = (path: string | URL, options: { name?: string } = {}): LazyFile => {
+export const fromPath = (path: string | URL, options: { name?: string | undefined } = {}): LazyFile => {
   checkNames(options, { name: true });
   if (typeof path !== "string" && !(path instanceof URL)) throw new NovitoraError("fromPath() takes a path.");
   const place = path instanceof URL ? fileURLToPath(path) : path;
-  return { name: options.name ?? basename(place), blob: () => openPath(place), check: () => openPath(place) };
+  const file = {
+    name: options.name ?? basename(place),
+    blob: () => openPath(place),
+    check: async () => void (await openToSend(place)),
+  };
+  // Not in a log of it, and no name that somebody else's file could have too.
+  return Object.defineProperty(file, OPEN, { value: () => openToSend(place) });
 };
 
 /**
@@ -107,7 +155,10 @@ export const save = async (result: Download | Promise<Download>, path: string): 
     if (there && !there.isFile()) throw new NovitoraError(`${JSON.stringify(target)} is not a file, perhaps a folder.`);
     await mkdir(dirname(target), { recursive: true });
     const source = Readable.fromWeb(download.stream as unknown as NodeReadableStream);
-    await pipeline(source, createWriteStream(partial, { flags: "wx" }));
+    // What only its owner could read stays so, from the first byte on.
+    const mode = there && there.mode & 0o777;
+    await pipeline(source, fs.createWriteStream(partial, { flags: "wx", ...(mode === undefined ? {} : { mode }) }));
+    if (mode !== undefined) await chmod(partial, mode);
     await rename(partial, target);
   } catch (error) {
     await download.stream.cancel().catch(() => {}); // when nothing has read it yet; otherwise it is closed already

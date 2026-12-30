@@ -6,10 +6,10 @@ import type { Job } from "./client.js";
 import { APIConnectionError, APIError, APITimeoutError, NovitoraError, retryAfterSeconds } from "./errors.js";
 import {
   checkRequestOptions,
+  LONGEST_PAUSE_SECONDS,
   PATIENCE_MS,
   pauseBefore,
   type RequestOptions,
-  readObject,
   segment,
   sleep,
   type Transport,
@@ -20,9 +20,9 @@ export interface WaitOptions<Thing = Job> extends RequestOptions {
    * Milliseconds to wait, 0 or more. Then you get the job or the batch as it is, perhaps not ended yet, and `wait()`
    * goes on. No end when left out.
    */
-  maxWait?: number;
+  maxWait?: number | undefined;
   /** Called with the job or the batch each time it was read. */
-  onUpdate?: (thing: Thing) => void;
+  onUpdate?: ((thing: Thing) => void) | undefined;
 }
 
 /** Seconds the API holds an answer. Many proxies hang up after 30. */
@@ -90,8 +90,8 @@ export const waitFor = async <T extends Running>(
           // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
           { ...plain, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
           async (response) => {
-            pause = (retryAfterSeconds(response.headers) ?? 0) * 1000;
-            return (await readObject(response)) as T;
+            pause = Math.min(retryAfterSeconds(response.headers) ?? 0, LONGEST_PAUSE_SECONDS) * 1000;
+            return (await client.readObject(response)) as T;
           },
         );
         heard = now();
