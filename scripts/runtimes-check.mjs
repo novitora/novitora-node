@@ -13,7 +13,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fromPath, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
+import { AbortError, fromPath, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
 
 if (globalThis.Deno) delete globalThis.Buffer; // Supabase is a Deno without it
 const MB = 1024 * 1024;
@@ -27,6 +27,7 @@ let form;
 let requests = 0;
 const ranges = [];
 let cut;
+let silent = 0;
 const server = createServer(async (request, response) => {
   requests++;
   const chunks = [];
@@ -41,7 +42,8 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify(value));
   };
   const { pathname } = new URL(request.url, "http://localhost");
-  if (pathname.startsWith("/parts/")) {
+  if (pathname === "/v1/tools/silent") silent++;
+  else if (pathname.startsWith("/parts/")) {
     got.set(Number(pathname.slice(7)), body);
     response.writeHead(200).end();
   } else if (pathname === "/v1/files/start-upload") {
@@ -108,6 +110,12 @@ try {
     await assert.rejects(novitora.run("convert", { file: fromPath(wrong), to: "pdf" }), `${wrong} was taken as a file`);
   }
   assert.equal(requests, before, "something was sent although there was no file");
+
+  const began = Date.now();
+  const stopped = novitora.start("silent", {}, { signal: AbortSignal.timeout(300) });
+  const late = new Promise((_, reject) => setTimeout(() => reject(new Error("the call goes on")), 5000).unref?.());
+  await assert.rejects(Promise.race([stopped, late]), AbortError, "a call that was stopped did not end");
+  assert.ok(silent === 1 && Date.now() - began < 3000, `it was sent ${silent} times`);
 
   const secret = randomBytes(24);
   const body = '{"id":"evt_1","type":"job.succeeded","data":{}}';
