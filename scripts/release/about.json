@@ -1,6 +1,6 @@
 {
   "package": "@novitora/sdk",
   "repository": "novitora/novitora-node",
-  "moving_major_tag": false,
+  "trial_form": "-rc.",
   "workflows_without_lock": []
 }
