@@ -72,6 +72,24 @@ test("a script that hands over gets only the version", () => {
   assert.match(wrong({ steps: "      - run: |\n          npm \\\n            exec x" }), /stranger's program/);
 });
 
+test("no way to write a line hides a stranger's program", () => {
+  const block = (...lines) =>
+    wrong({ steps: ["      - run: |", ...lines.map((one) => `          ${one}`)].join("\n") });
+  for (const lines of [
+    ["npx x"],
+    ["# a comment \\", "npx x"],
+    ["npm  exec x"],
+    ["npm \\", "  exec x"],
+    ["npm\\", "  exec x"],
+    ["np\\", "x x"],
+  ]) {
+    assert.match(block(...lines), /stranger's program/, lines.join(" / "));
+    assert.notDeepEqual(checkScript("a.sh", lines.join("\n")), [], lines.join(" / "));
+  }
+  assert.deepEqual(checkScript("a.sh", "# npx x\necho a \\\n  b"), []);
+  assert.deepEqual(checkScript("a.sh", "true\nnpm \\\n  ci", { handsOver: true }).length, 2);
+});
+
 test("a package without its address on npm or its checksum is found", () => {
   const good = {
     version: "1.0.0",
