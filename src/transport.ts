@@ -414,7 +414,6 @@ export class Transport {
     const body = call.body ?? (call.json === undefined ? undefined : jsonOf(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
     if (call.json !== undefined) headers["content-type"] = "application/json";
-    if (key !== undefined) headers["idempotency-key"] = key;
     // Browsers ask the API for permission before they send a header of ours, so a page sends none.
     const isPage = inWebPage();
     if (!isPage) headers["user-agent"] = this.userAgent;
