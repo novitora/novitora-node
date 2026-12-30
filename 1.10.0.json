@@ -1,0 +1,28 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.10.0",
+  "commit": "6000420c3a20c52d65263175aa2d9ad436752fbc",
+  "files": {
+    "novitora-sdk-1.10.0.tgz": "sha512-pwW0VNaD1lnsuveOhNTaMsWcSjL6TngUnaqjK9c3tzSVIgkwurBWDoHxDIKCjCDoOzudvAHwOlnavIQOT/uqYw=="
+  },
+  "pull_requests": {
+    "42": "The packed file goes through every shared scenario",
+    "44": "The packed file is tried in every place we name",
+    "45": "Links to how we test, and says clearly which versions get fixes",
+    "29": "Events, a log and OpenTelemetry show what the library is doing",
+    "48": "The finished file is looked at without packages of others",
+    "49": "A repaired js-yaml in the tool that makes our types, not in the package",
+    "50": "Says why five minutes fit every webhook call",
+    "41": "Types and texts made anew from the API description"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/actions.lock",
+    ".github/workflows/ci.yml",
+    ".github/workflows/everywhere.yml",
+    ".github/workflows/release.yml"
+  ],
+  "signed_at": "2026-12-30T23:24:14Z",
+  "key": "novitora-2026-1"
+}
