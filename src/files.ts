@@ -6,6 +6,7 @@ import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./erro
 import type { components } from "./generated/openapi.js";
 import { endsAs } from "./last-calls.js";
 import { jsonOf, type RequestOptions, segment, type Transport, uploadKey } from "./transport.js";
+import { workOf } from "./watch.js";
 
 type FileObject = components["schemas"]["FileObject"];
 
@@ -242,10 +243,14 @@ const sendParts = async (
   const start = { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true };
   const ask = () => client.json<FileObject>({ ...start, patient, isStep: true }, own);
   let uploaded = await ask();
+  const { id } = uploaded;
+  const tell = (bytes: number) => workOf(options)?.progress("upload", bytes, blob.size, id);
   // The addresses work for about an hour. On a slow line they can end before the last part went: then ask for new ones.
   for (let round = 1; uploaded.upload; round++) {
     const { parts, headers } = uploaded.upload;
     const missing = parts.filter((part) => !part.received);
+    let there = blob.size - missing.reduce((sum, { size }) => sum + size, 0);
+    tell(there); // more than 0 when an earlier try has sent some of them
     const stop = new AbortController();
     const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal;
     let expired = false;
@@ -267,6 +272,8 @@ const sendParts = async (
           };
           try {
             await client.json(call, { ...options, signal });
+            there += part.size;
+            tell(there);
           } catch (error) {
             if (!(error instanceof APIError && error.status === 404)) throw error;
             // What has begun goes on: the API looks at an address only when a part begins.

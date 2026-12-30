@@ -13,10 +13,12 @@ import {
   quoted,
   retryAfterSeconds,
 } from "./errors.js";
+import type { NovitoraEvent, openEvents } from "./events.js";
 import { type Kind, LastCalls } from "./last-calls.js";
 import { checkNames } from "./options.js";
 import { env, type FetchLike, inWebPage, runtime, surroundings } from "./runtime.js";
 import { VERSION } from "./version.js";
+import { Watch, WORK, workOf } from "./watch.js";
 
 export const DEFAULT_BASE_URL = "https://api.novitora.com";
 const CHANGELOG = "https://novitora.com/docs/api/changelog";
@@ -57,6 +59,11 @@ export interface ClientOptions {
   /** Your product's name and version, such as `my-plugin/1.2.0`. It stands before ours in `User-Agent`. */
   userAgent?: string | undefined;
   /**
+   * Called with everything the library does: requests, repeats, progress, a job's status. What it throws changes nothing.
+   * `NOVITORA_LOG=debug` in the environment writes the same as lines to the standard error output.
+   */
+  onEvent?: ((event: NovitoraEvent) => void) | undefined;
+  /**
    * `false`: requests no longer say how the ones before them ended. The README names all that they say otherwise.
    */
   telemetry?: boolean | undefined;
@@ -84,6 +91,7 @@ const CLIENT_OPTIONS = {
   fetch: true,
   headers: true,
   userAgent: true,
+  onEvent: true,
   telemetry: true,
   dangerouslyAllowBrowser: true,
 } satisfies Record<keyof ClientOptions, true>;
@@ -119,6 +127,8 @@ export interface CallSpec {
   patient?: boolean;
   /** Seconds the API may hold the answer. They come on top of the time limit. */
   hold?: number;
+  /** Of whoever repeats this request itself, and so also says when it is over. */
+  watch?: Watch;
   /** Which try this is, for a call whose repeats are counted outside. */
   attempt?: number;
   /** A step of something bigger, such as one part of an upload, that is told of as a whole (`calls`). */
@@ -194,6 +204,8 @@ export const keyed = async <T>(key: string | undefined, work: () => Promise<T>):
   }
 };
 
+type Opened = ReturnType<typeof openEvents>;
+
 export class Transport {
   readonly baseURL: string;
   /** How the calls before this one ended. */
@@ -209,6 +221,8 @@ export class Transport {
   private readonly fetch: FetchLike;
   private readonly userAgent: string;
   private readonly guarded: boolean;
+  /** Undefined when nobody wants to know what happens. */
+  readonly #events: Opened;
 
   constructor(options: ClientOptions = {}) {
     checkNames(options, CLIENT_OPTIONS);
@@ -239,6 +253,12 @@ export class Transport {
     this.calls = new LastCalls(options.telemetry !== false && !inWebPage());
     this.guarded = inWebPage() && !options.dangerouslyAllowBrowser;
     if (typeof this.#apiKey === "string") this.checkKey(this.#apiKey);
+    const { onEvent } = options;
+    if (onEvent !== undefined && typeof onEvent !== "function")
+      throw new NovitoraError("onEvent is a function that takes an event.");
+    if (onEvent && !runtime.events)
+      throw new NovitoraError('For onEvent a web page or a Worker needs one more line: import "@novitora/sdk/events";');
+    this.#events = runtime.events?.(onEvent);
   }
 
   private checkKey(key: string): void {
@@ -271,6 +291,11 @@ export class Transport {
     if (key !== given) this.checkKey(key);
     this.#sent = [key, ...this.#sent.filter((one) => one !== key)].slice(0, 100);
     return key;
+  }
+
+  /** The options of a method, so that all requests it makes have the same number in the events. */
+  asOne<Options extends object>(options: Options): Options {
+    return !this.#events || workOf(options) ? options : { ...options, [WORK]: this.#events() };
   }
 
   /**
@@ -371,20 +396,24 @@ export class Transport {
   ): Promise<T> {
     // One key for the call as a whole, so all its tries are the same piece of work.
     const key = call.takesKey ? repeatKeyOf(options) : undefined;
-    if (call.isStep) return keyed(key, () => this.tries(call, options, read, key));
-    return this.told(call, (note) =>
-      keyed(key, () =>
-        this.tries(
-          call,
-          options,
-          (response, opened, tried) => {
-            note(response);
-            return read(response, opened, tried);
-          },
-          key,
-        ),
-      ),
-    );
+    const work = (note?: (response: Response) => void) =>
+      keyed(key, async () => {
+        const watch = call.watch ?? new Watch(this.asOne(options));
+        const noted: typeof read = (response, opened, tried) => {
+          note?.(response);
+          return read(response, opened, tried);
+        };
+        let failure: unknown;
+        try {
+          return await this.tries(call, options, noted, key, watch);
+        } catch (error) {
+          failure = error;
+          throw error;
+        } finally {
+          if (!call.watch) watch.end(failure);
+        }
+      });
+    return call.isStep ? work() : this.told(call, work);
   }
 
   /** Does a call of one request, and keeps how it ended. */
@@ -408,6 +437,7 @@ export class Transport {
     options: RequestOptions,
     read: (response: Response, opened: () => void, tried: number) => Promise<T>,
     key: string | undefined,
+    watch: Watch,
   ): Promise<T> {
     checkRequestOptions(options);
     const { url, own } = this.address(call);
@@ -450,6 +480,7 @@ export class Transport {
       const signal = options.signal ? AbortSignal.any([options.signal, clock.signal]) : clock.signal;
       let pause: number | undefined;
       try {
+        watch.sent(call.method, own ? call.path : "", url);
         // A redirect is never followed: it would take the key to wherever it leads.
         const response = await this.fetch(url, {
           method: call.method,
@@ -460,6 +491,7 @@ export class Transport {
         });
         isAnswered = true;
         if (own) this.warn(call, response.headers);
+        watch.answer = response;
         if (response.ok) return await read(response, opened, tried);
         const answer = await this.readAnswer(response).catch(() => undefined);
         if (response.status === 404 && call.method === "DELETE" && mayBeDone) return undefined as T;
@@ -473,21 +505,23 @@ export class Transport {
             tried--; // it counts as no try
           }
         } else if (tried < tries && again) pause = pauseBefore(tried, response.headers);
-        if (pause === undefined) throw APIError.from(response.status, answer, response.headers);
+        const error = APIError.from(response.status, answer, response.headers);
+        if (pause === undefined) throw error;
+        watch.again(error, pause);
       } catch (cause) {
         if (options.signal?.aborted) throw new AbortError();
         if (cause instanceof NovitoraError) throw cause;
         const late = clock.signal.aborted;
         // What ran out of time has most likely arrived, and nothing is told twice.
         if (!isAnswered && !late) this.calls.giveBack(told);
-        if (!always || tried >= tries) {
-          const { host } = new URL(url); // no more of it: a link to a result needs no key
-          throw late
-            ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1000} seconds.`)
-            : new APIConnectionError(`The connection to ${host} failed${reasonOf(cause)}`, { cause });
-        }
+        const { host } = new URL(url); // no more of it: a link to a result needs no key
+        const error = late
+          ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1000} seconds.`)
+          : new APIConnectionError(`The connection to ${host} failed${runtime.reason(cause)}`, { cause });
+        if (!always || tried >= tries) throw error;
         mayBeDone = true;
         pause = pauseBefore(tried) as number;
+        watch.again(error, pause);
       } finally {
         clearTimeout(timer);
       }
@@ -533,29 +567,6 @@ const lower = (all: (Record<string, string> | undefined)[]): Record<string, stri
   Object.fromEntries(
     all.flatMap((one) => Object.entries(one ?? {})).map(([name, value]) => [name.toLowerCase(), value]),
   );
-
-/** What to look at, for the faults that are not on our side. */
-const ADVICE: [codes: RegExp, advice: string][] = [
-  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
-  [
-    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
-    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy",
-  ],
-  [
-    /CERT|^UNABLE_TO_/,
-    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS",
-  ],
-];
-const reasonOf = (cause: unknown): string => {
-  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
-  // A name with several addresses fails with a list, which says nothing itself.
-  if (inner instanceof AggregateError && !inner.message) inner = inner.errors[0];
-  if (!(inner instanceof Error)) return ".";
-  const { code } = inner as { code?: unknown };
-  const reason = inner.message.trim() || (isText(code) ? code : "");
-  const advice = isText(code) ? ADVICE.find(([codes]) => codes.test(code))?.[1] : undefined;
-  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
-};
 
 const isText = (value: unknown): value is string => typeof value === "string";
 

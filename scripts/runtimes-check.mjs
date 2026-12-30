@@ -88,11 +88,14 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = `http://127.0.0.1:${server.address().port}`;
 const folder = await mkdtemp(join(tmpdir(), "novitora-runtimes-"));
 try {
-  const novitora = new Novitora({ apiKey: "nvt_live_eu_x", baseURL: address });
+  const events = [];
+  const onEvent = (event) => events.push(event.type);
+  const novitora = new Novitora({ apiKey: "nvt_live_eu_x", baseURL: address, onEvent });
   await writeFile(join(folder, "small.bin"), small);
   await writeFile(join(folder, "big.bin"), big);
 
   const job = await novitora.run("convert", { file: fromPath(join(folder, "small.bin")), to: "pdf" });
+  assert.deepEqual(events, ["run", "call", "job", "run"], "a run is not told as it happened");
   assert.ok(form?.includes(small), `a small file did not arrive: the form has ${form?.length} bytes`);
 
   await novitora.run("convert", { file: fromPath(join(folder, "big.bin")), to: "pdf" });

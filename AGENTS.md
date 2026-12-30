@@ -16,6 +16,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
   any change to `src/webhook-handlers.ts` or to the README's part about webhooks: its programs are tried too.
 - `npm run generate:check` fails when `src/generated/` is not what `openapi/openapi.json` and `names.json` produce;
   `npm run generate -- --fetch` downloads the live document and generates again.
+- `npm test` runs every test twice: as it is, and with the log on and a function that throws at each event
+  (`test/everything-on.ts`). `npm run pack:check` also weighs what a web page loads: 15 KB at most.
 - `npm run test:live` runs `test/live/` against `NOVITORA_BASE_URL` with `NOVITORA_API_KEY`. A test key is enough.
 - **CI's `Shared scenarios`** takes the packed package through every scenario of
   [`novitora-test-server`](https://github.com/novitora/novitora-test-server), at the commit that stands in
@@ -52,6 +54,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
   log, a false call a 400. Nothing in there may throw at import: a build has no secret.
 - **Cloudflare Workers:** no request may wait for another one. A request whose visitor has left stops in the middle, its
   `finally` included, so what it holds never comes back (`canWaitForOthers()` in `src/runtime.ts`).
+- **What `onEvent` tells** is a list of fields in `src/events.ts`, the same in every language, and `test/fixtures/events.json` is one run as all of them have to
+  tell it. A type or a field can be added, none goes. A key, a link, a file name, an option's value and `reference` never
+  stand in one, and a request that was not sent is not told.
 - The repository's version stays `0.0.0-development`; `scripts/set-version.mjs` sets the real one at release.
 - Conventional Commits; a `feat` or `fix` on `main` makes a version (`scripts/release/plan.mjs`, `.github/workflows/release.yml`)
   once all of `ci.yml` is green, and it waits in npm's waiting room. Nobody gets it before we have built it once more outside
@@ -71,7 +76,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
 `src/client.ts` run, start, upload, download · `src/batches.ts` the same for many files · `src/wait.ts` waiting for a
 job or a batch · `src/transport.ts` requests, repeats, the key · `src/last-calls.ts` how the calls before ended ·
 `src/files.ts` what a file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check
-of a call · `src/webhook-handlers.ts` what frameworks take ·
+of a call · `src/webhook-handlers.ts` what frameworks take · `src/watch.ts` where the library says what it does,
+`src/events.ts` what becomes of that, `src/web-events.ts` the line with which a web page takes it, `src/otel.ts` the same
+for OpenTelemetry ·
 `src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
 `test/live/` the list every language runs · `test/frameworks/` a program for each framework · `scripts/release/` the
 number, the build and the parts of a release, with their tests.

@@ -12,13 +12,16 @@ import { fileURLToPath } from "node:url";
 import type { Download } from "./download.js";
 import { NovitoraError } from "./errors.js";
 import { type LazyFile, ONE_REQUEST, OPEN, type Pieces } from "./files.js";
-import { sendWithNode } from "./node-fetch.js";
+import { nodeReason, sendWithNode } from "./node-fetch.js";
+import { nodeEvents } from "./node-log.js";
 import { checkNames } from "./options.js";
-import { inDeno } from "./runtime.js";
+import { inDeno, runtime } from "./runtime.js";
 
 // The library itself has nothing of Node.js in it, so a web page can load it. This entry adds what needs a disk, and a
 // connection that uses the system's proxy and certificates.
 sendWithNode();
+runtime.events = nodeEvents;
+runtime.reason = nodeReason;
 
 export * from "./index.js";
 export { default } from "./index.js";

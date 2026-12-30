@@ -26,8 +26,10 @@
   "sideEffects": [
     "./dist/esm/node.js",
     "./dist/esm/node-main.js",
+    "./dist/esm/web-events.js",
     "./dist/cjs/node.js",
-    "./dist/cjs/node-main.js"
+    "./dist/cjs/node-main.js",
+    "./dist/cjs/web-events.js"
   ],
   "exports": {
     ".": {
@@ -58,6 +60,26 @@
       "require": {
         "types": "./dist/cjs/node.d.ts",
         "default": "./dist/cjs/node.js"
+      }
+    },
+    "./events": {
+      "import": {
+        "types": "./dist/esm/web-events.d.ts",
+        "default": "./dist/esm/web-events.js"
+      },
+      "require": {
+        "types": "./dist/cjs/web-events.d.ts",
+        "default": "./dist/cjs/web-events.js"
+      }
+    },
+    "./otel": {
+      "import": {
+        "types": "./dist/esm/otel.d.ts",
+        "default": "./dist/esm/otel.js"
+      },
+      "require": {
+        "types": "./dist/cjs/otel.d.ts",
+        "default": "./dist/cjs/otel.js"
       }
     },
     "./webhooks": {
@@ -100,10 +122,22 @@
     "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check",
     "names:check": "node scripts/check-names.mjs"
   },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/context-async-hooks": "3.2.0",
+    "@opentelemetry/sdk-trace-base": "2.12.2",
     "@types/node": "^24.10.0",
     "openapi-typescript": "7.13.0",
+    "rolldown": "1.3.4",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

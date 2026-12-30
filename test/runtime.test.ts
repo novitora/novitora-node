@@ -33,6 +33,17 @@ describe.each(["node", "node-main"] as const)("the entry %s", (entry) => {
   );
 });
 
+it("a web page has events with one more line, and hears so without it", async () => {
+  const { Novitora } = await import("../src/index.js");
+  const { runtime } = await import("../src/runtime.js");
+  delete runtime.events; // as in a page, where nothing has set it
+  const make = () => new Novitora({ apiKey: "nvt_test_eu_abcdefgh", onEvent: () => {} });
+  expect(make).toThrow('import "@novitora/sdk/events"');
+  expect(() => new Novitora({ apiKey: "nvt_test_eu_abcdefgh" })).not.toThrow();
+  await import("../src/web-events.js");
+  expect(make).not.toThrow();
+});
+
 describe("the made-up browser of Jest", () => {
   it("has no TextEncoder, and the library loads there", async () => {
     vi.stubGlobal("TextEncoder", undefined);

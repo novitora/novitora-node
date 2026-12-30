@@ -6,6 +6,7 @@ import { AbortError, APIConnectionError, APIError, NovitoraError } from "./error
 import type { components } from "./generated/openapi.js";
 import { type Ending, endsAs } from "./last-calls.js";
 import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
+import { Watch, workOf } from "./watch.js";
 
 type Schemas = components["schemas"];
 /** A job, a batch or a file, as the API gave it, or its id. */
@@ -129,12 +130,15 @@ const notTheResult = (why: string): NovitoraError => new NovitoraError(`This is 
 /** What is being downloaded. Until it was read, only its id is known, and that is enough to wait for it. */
 interface Origin {
   thing: { id: string };
+  /** Of the download itself, once it is known where the bytes are. */
+  watch?: Watch;
 }
 /**
  * Names the job or the batch on an error, so whoever catches it goes on with that and does not pay for it again. It has
- * the link to the result, which opens without a key: so a log of the error does not show it.
+ * the link to the result, which opens without a key: so a log of the error does not show it. And the download is over.
  */
-const about = ({ thing }: Origin, error: unknown): unknown => {
+const about = ({ thing, watch }: Origin, error: unknown): unknown => {
+  watch?.end(error);
   const kind = /^(job|batch)_/.exec(thing?.id)?.[1] as "job" | "batch" | undefined;
   if (kind && error instanceof NovitoraError && !error[kind])
     Object.defineProperty(error, kind, { value: thing, enumerable: false });
@@ -165,8 +169,10 @@ const begin = async (
   end: Ending,
 ): Promise<Download> => {
   const { call, file } = await placeOf(client, source, options, origin);
+  const watch = new Watch(options);
+  origin.watch = watch;
   // Packed bytes would have other places than those a broken download asks for again.
-  const plain = { ...call, isStep: true, headers: { "accept-encoding": "identity" } };
+  const plain = { ...call, watch, isStep: true, headers: { "accept-encoding": "identity" } };
   const ask = (from: number, mark: string | null, own = options, attempt = 1) =>
     client.send(
       from === 0
@@ -239,6 +245,8 @@ const begin = async (
 
   const first = await ask(0, null);
   await take(first);
+  const tell = (isEnd?: boolean) => workOf(options)?.progress("download", received, size, "", isEnd);
+  tell();
 
   // Counts the tries itself, so the request below it is sent once each time.
   const askAgain = async (cause: unknown): Promise<Response> => {
@@ -251,6 +259,7 @@ const begin = async (
       if (lost || tried >= TRIES || pause === undefined) {
         throw last instanceof NovitoraError ? last : new APIConnectionError("The download broke off.", { cause: last });
       }
+      watch.again(last, pause);
       await sleep(pause, options.signal);
       tried++;
       try {
@@ -297,6 +306,7 @@ const begin = async (
             last.shift();
           }
         }
+        tell();
         return bytes;
       } catch (cause) {
         await reader?.cancel().catch(() => {});
@@ -316,10 +326,13 @@ const begin = async (
           throw about(origin, error);
         });
         if (bytes) return controller.enqueue(bytes);
+        tell(true);
+        watch.end();
         end();
         controller.close();
       },
       async cancel(reason) {
+        watch.end(new AbortError());
         end(new AbortError());
         await reader?.cancel(reason);
       },
