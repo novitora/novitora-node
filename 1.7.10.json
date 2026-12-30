@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.7.10",
+  "commit": "6f5ab9be6b9e4517a4348f8578e1d856354a9bd2",
+  "files": {
+    "novitora-sdk-1.7.10.tgz": "sha512-IFwiv3dUa0+zvs5lpo+eXV4jVYuzyK3remsTXUKkVwxrJpVZ6GPeT1sBPkYVrfvWy35Lhys672UlVf8WaJv+0Q=="
+  },
+  "pull_requests": {
+    "32": "Deno: own fetch, files read piece by piece; older Deno and Supabase load the entry for Node.js"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T04:18:31Z",
+  "key": "novitora-2026-1"
+}
