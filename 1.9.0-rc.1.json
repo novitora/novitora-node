@@ -1,0 +1,20 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.9.0-rc.1",
+  "commit": "4de93e9bff35f4b9d82f39c8159625ef7a382d3f",
+  "files": {
+    "novitora-sdk-1.9.0-rc.1.tgz": "sha512-bSbmJkfkHJpre7+1S1FpL4QvXdk05wRn5cD33nL5cBMSVb9lfncHFBr4zh+6p5Rw+9QtIwAwzHPsN00Q3NPPgw=="
+  },
+  "pull_requests": {
+    "37": "newer packages for the check of the web frameworks",
+    "38": "a request says how the calls before it ended",
+    "39": "every event has its signed id, and a batch ends as a batch",
+    "40": "a result that came packed arrives in Deno too",
+    "10": "newer tools for our own checks, nothing in the package"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T11:09:16Z",
+  "key": "novitora-2026-1"
+}
