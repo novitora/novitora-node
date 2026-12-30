@@ -15,6 +15,14 @@ fetch) npm ci --ignore-scripts --no-audit --no-fund ;;
 build)
   node scripts/set-version.mjs "${2:?version}"
   npm run build
+  # Only a trial can be broken on purpose, to see that nothing broken gets out.
+  [[ "${BROKEN_ON_PURPOSE:-none}" == none || "$2" == *rc* ]] || { echo "build: $2 is no trial" >&2; exit 1; }
+  case "${BROKEN_ON_PURPOSE:-}" in
+  "" | none) ;;
+  changed-files) echo "// changed on purpose" >> dist/esm/version.js ;;
+  cannot-be-imported) for one in dist/{esm,cjs}/version.js; do echo 'throw new Error("broken on purpose");' >> "$one"; done ;;
+  *) echo "build: BROKEN_ON_PURPOSE=$BROKEN_ON_PURPOSE?" >&2; exit 1 ;;
+  esac
   npm pack --ignore-scripts --pack-destination "${3:?output folder}"
   ;;
 *) echo "usage: build.sh fetch | build <version> <output folder>" >&2; exit 1 ;;
