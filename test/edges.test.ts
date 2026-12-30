@@ -905,7 +905,7 @@ describe("files", () => {
     const from = (url: string, status = 200) =>
       Object.defineProperty(new Response("bytes", { status }), "url", { value: url });
     const { blob, name } = await openFile(from("https://a.test/d/my%20file.pdf?x=/y"), "file");
-    expect([name, await blob.text()]).toEqual(["my file.pdf", "bytes"]);
+    expect([name, await (blob as Blob).text()]).toEqual(["my file.pdf", "bytes"]);
     expect((await openFile(new Response("bytes"), "file")).name).toBe("file");
     const error = await caught(openFile(from("https://a.test/x", 404), "files[1]"));
     expect(error.message).toMatch(/files\[1\].*404/);
