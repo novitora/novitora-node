@@ -33,7 +33,7 @@ try {
     "dist/cjs/index.js",
     "dist/cjs/index.d.ts",
     "dist/cjs/package.json",
-    ...["node", "node-main"].flatMap((name) =>
+    ...["node", "node-main", "webhook-handlers"].flatMap((name) =>
       ["esm", "cjs"].flatMap((kind) => [`dist/${kind}/${name}.js`, `dist/${kind}/${name}.d.ts`]),
     ),
   ];
@@ -76,6 +76,15 @@ try {
     [
       "-e",
       'const { fromPath, Novitora, save } = require("@novitora/sdk/node"); if (![fromPath, Novitora, save].every((one) => typeof one === "function")) process.exit(2);',
+    ],
+    [
+      "--input-type=module",
+      "-e",
+      'import { webhookHandler } from "@novitora/sdk/webhooks"; if (typeof webhookHandler !== "function") process.exit(2);',
+    ],
+    [
+      "-e",
+      'const { nodeWebhookHandler } = require("@novitora/sdk/webhooks"); if (typeof nodeWebhookHandler !== "function") process.exit(2);',
     ],
   ])
     run("node", program, project);

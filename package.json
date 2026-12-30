@@ -60,6 +60,16 @@
         "default": "./dist/cjs/node.js"
       }
     },
+    "./webhooks": {
+      "import": {
+        "types": "./dist/esm/webhook-handlers.d.ts",
+        "default": "./dist/esm/webhook-handlers.js"
+      },
+      "require": {
+        "types": "./dist/cjs/webhook-handlers.d.ts",
+        "default": "./dist/cjs/webhook-handlers.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/cjs/node-main.js",
@@ -84,6 +94,7 @@
     "test:live": "vitest run --config vitest.live.config.ts",
     "pack:check": "node scripts/pack-check.mjs",
     "runtimes:check": "node scripts/runtimes-check.mjs",
+    "frameworks:check": "node test/frameworks/check.mjs",
     "headers:write": "node scripts/check-headers.mjs --write",
     "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check",
     "names:check": "node scripts/check-names.mjs"

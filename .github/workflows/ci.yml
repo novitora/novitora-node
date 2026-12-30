@@ -50,9 +50,15 @@ jobs:
           curl -fsSL --retry 3 -o deno.zip "$DENO"
           printf '%s  %s\n' "$BUN_SHA256" bun.zip "$DENO_SHA256" deno.zip | sha256sum --check --strict
           unzip -q -j bun.zip && unzip -q deno.zip
+          echo "$PWD" >> "$GITHUB_PATH"
           PATH="$PWD:$PATH" && cd "$GITHUB_WORKSPACE"
           bun scripts/runtimes-check.mjs
           deno run -A scripts/runtimes-check.mjs
+      - name: The handlers for webhooks work in every framework that the README names
+        if: matrix.node == 26
+        run: |
+          npm --prefix test/frameworks ci --ignore-scripts
+          npm run frameworks:check -- --all
       - name: Generated types match the committed spec
         run: npm run generate:check
       - name: No public name of the last release is gone

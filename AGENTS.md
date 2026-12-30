@@ -10,6 +10,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
   `npm run names:check`, `npm run notices:check`. `npm test` needs the build: one test starts a program of its own.
 - `npm run runtimes:check` sends, fetches and checks a webhook with the built package. Run the same script with `bun` and
   `deno run -A` after any change to files or connections: both differ from Node.js in small things.
+- `npm run frameworks:check` starts a program in each framework that takes our webhooks, with the packed library, and
+  sends it signed events. Its packages are apart: `npm --prefix test/frameworks ci --ignore-scripts` first. Run it after
+  any change to `src/webhook-handlers.ts` or to the README's part about webhooks: its programs are tried too.
 - `npm run generate:check` fails when `src/generated/` is not what `openapi/openapi.json` and `names.json` produce;
   `npm run generate -- --fetch` downloads the live document and generates again.
 - `npm run test:live` runs `test/live/` against `NOVITORA_BASE_URL` with `NOVITORA_API_KEY`. A test key is enough.
@@ -33,6 +36,9 @@ names, rules and live tests. A change of behaviour here belongs there too.
 - **Newer than this library:** unknown tools, fields, states and codes pass through. Never add a list of formats.
 - **Web pages:** nothing from Node.js in what `src/index.ts` loads, and no header of ours inside a page. What needs a
   disk or a socket stands in `src/node.ts` and `src/node-fetch.ts`.
+- **Webhook handlers** know no framework and nothing from Node.js. An event counts as done only when the function has
+  finished; while it runs a second copy gets a 409 and never waits. A mistake of the server is a 500 with one line in its
+  log, a false call a 400. Nothing in there may throw at import: a build has no secret.
 - **Cloudflare Workers:** no request may wait for another one. A request whose visitor has left stops in the middle, its
   `finally` included, so what it holds never comes back (`canWaitForOthers()` in `src/runtime.ts`).
 - The repository's version stays `0.0.0-development`; `scripts/set-version.mjs` sets the real one at release.
@@ -44,9 +50,10 @@ names, rules and live tests. A change of behaviour here belongs there too.
 
 `src/client.ts` run, start, upload, download · `src/batches.ts` the same for many files · `src/wait.ts` waiting for a
 job or a batch · `src/transport.ts` requests, repeats, the key · `src/files.ts` what a
-file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call ·
+file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check of a call · `src/webhook-handlers.ts` what
+frameworks take ·
 `src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
-`test/live/` the list every language runs.
+`test/live/` the list every language runs · `test/frameworks/` a program for each framework.
 
 ## Ownership, Licence Boundary, and Attribution
 

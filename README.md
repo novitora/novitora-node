@@ -181,34 +181,86 @@ For `batches.run()` it is `error.batch` and `batches.wait(error.batch)`.
 ## Webhooks
 
 ```ts
-import { verifyWebhook, WebhookVerificationError } from "@novitora/sdk";
+// app/novitora/route.ts in Next.js
+import { webhookHandler } from "@novitora/sdk/webhooks";
 
-export async function POST(request: Request) {
-  try {
-    const event = await verifyWebhook(await request.text(), request.headers, {
-      secret: process.env.NOVITORA_WEBHOOK_SECRET,
-    });
-    if (event.type === "job.succeeded") console.log(event.data.id, event.data.download_url);
-    return new Response("ok");
-  } catch (error) {
-    if (error instanceof WebhookVerificationError) return new Response("no", { status: 400 });
-    throw error;
-  }
-}
+export const POST = webhookHandler({
+  "job.succeeded": (job) => console.log(job.id, job.download_url),
+  "job.failed": (job) => console.log(job.id, job.error?.message),
+});
 ```
 
-Give it the body as it arrived, before anything parses it. In Express that is `express.raw({ type: "application/json" })`
-with `req.body` and `req.headers`. The same event can come twice, so skip an `id` you have had.
+It reads `NOVITORA_WEBHOOK_SECRET`, checks the signature and skips an event it had before. When your function throws, we
+send the event again. We wait 15 seconds for the answer, so put long work into a queue.
 
-`novitora.webhooks.create({ url, events })` makes a webhook that hears about all your jobs. Its `secret` is in that
-answer and is not shown again. To hear about a single job, name an address in its `webhook_url`: those calls are signed
-with another secret, the one in `novitora.jobs.webhookSecret()`.
+Works the same in SvelteKit, Astro, Hono, Cloudflare Workers, Deno and Bun. For Express, Fastify and `http`, take
+`nodeWebhookHandler`.
 
-A batch calls its `webhook_url` once, at its end. For a type that starts with `batch.`, `event.data` is the batch; in
-TypeScript write `verifyWebhook<Batch>(…)`.
+<details>
+<summary>Express</summary>
 
-Want no secret to keep? Pass `publicKeys: (await novitora.webhooks.publicKeys()).public_keys`, and as `endpointId` the
-webhook's `id`, or for a job's own `webhook_url` the `webhook_endpoint_id` of `novitora.account.get()`.
+```js
+import { nodeWebhookHandler } from "@novitora/sdk/webhooks";
+import express from "express";
+
+const app = express();
+app.post("/novitora", nodeWebhookHandler({ "job.succeeded": (job) => console.log(job.id, job.download_url) }));
+app.use(express.json()); // below it: a signature needs the body as it arrived
+app.listen(3000);
+```
+
+</details>
+<details>
+<summary>Fastify</summary>
+
+```js
+import { nodeWebhookHandler } from "@novitora/sdk/webhooks";
+import Fastify from "fastify";
+
+const app = Fastify();
+app.register(async (hooks) => {
+  // A signature needs the body as it arrived. This holds for the routes in here only.
+  hooks.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => done(null, body));
+  hooks.post("/novitora", nodeWebhookHandler({ "job.succeeded": (job) => console.log(job.id, job.download_url) }));
+});
+await app.listen({ port: 3000 });
+```
+
+</details>
+<details>
+<summary>Several servers, or Cloudflare Workers</summary>
+
+A server remembers for itself which events it had. Several need a place that they share, here Redis:
+
+```js
+const store = {
+  take: async (id, seconds) =>
+    (await redis.set(`novitora:${id}`, "running", { NX: true, EX: seconds })) ? "new" : redis.get(`novitora:${id}`),
+  done: (id, seconds) => redis.set(`novitora:${id}`, "done", { EX: seconds }),
+  free: (id) => redis.del(`novitora:${id}`),
+};
+export const POST = webhookHandler(handlers, { store });
+```
+
+An event has the same id at each address of yours, so give every address names of its own.
+
+</details>
+<details>
+<summary>The secret, batches and doing it yourself</summary>
+
+- **The secret:** `novitora.webhooks.create({ url, events })` makes a webhook for all your jobs and shows its `secret`
+  once. To hear about a single job, name an address in its `webhook_url`: those calls are signed with another secret,
+  the one in `novitora.jobs.webhookSecret()`.
+- **A new secret:** give both while you change it, `{ secret: [newOne, oldOne] }`, or put both into
+  `NOVITORA_WEBHOOK_SECRET` with a space between them.
+- **No secret to keep:** give `publicKeys: (await novitora.webhooks.publicKeys()).public_keys`, and as `endpointId` the
+  webhook's `id`, or for a job's own `webhook_url` the `webhook_endpoint_id` of `novitora.account.get()`.
+- **A batch** calls its `webhook_url` once, at its end: `"batch.finished": (batch) => …`.
+- **What goes wrong** is written to `console.error`, or goes to your `onError`.
+- **Only the check:** `await verifyWebhook(await request.text(), request.headers, { secret })` gives the event, or throws
+  a `WebhookVerificationError`. Skip an `id` you have had.
+
+</details>
 
 ## Everything else
 
