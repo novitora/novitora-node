@@ -1,0 +1,14 @@
+{
+  "kind": "try",
+  "package": "@novitora/sdk",
+  "version": "1.9.0-rc.1",
+  "source": "npm",
+  "files": {
+    "novitora-sdk-1.9.0-rc.1.tgz": "sha512-bSbmJkfkHJpre7+1S1FpL4QvXdk05wRn5cD33nL5cBMSVb9lfncHFBr4zh+6p5Rw+9QtIwAwzHPsN00Q3NPPgw=="
+  },
+  "result": "red",
+  "says": "Error: broken on purpose",
+  "started_at": "2026-12-30T11:10:50Z",
+  "seconds": 1,
+  "key": "novitora-2026-1"
+}
