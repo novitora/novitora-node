@@ -75,10 +75,10 @@ const UNPACK = new Map<string, (() => Duplex) | undefined>([
   ["br", zlib.createBrotliDecompress],
   ["zstd", zlib.createZstdDecompress],
 ]);
-/** The bytes as they were before something on the way packed them. Every other `fetch` does this by itself. */
-const unpacked = (message: http.IncomingMessage): Readable => {
-  const codings = (message.headers["content-encoding"] ?? "").toLowerCase().split(/[\s,]+/);
-  let bytes: Readable = message;
+/** The bytes as they were before something on the way packed them. Every other `fetch` does this by itself, but not always Deno's. */
+const unpacked = (packed: Readable, encoding: string | null | undefined): Readable => {
+  const codings = (encoding ?? "").toLowerCase().split(/[\s,]+/);
+  let bytes = packed;
   for (const coding of codings.filter((one) => one && one !== "identity").reverse()) {
     const unpack = UNPACK.get(coding);
     if (!unpack) throw new Error(`the answer came packed as ${JSON.stringify(coding)}, which cannot be unpacked`);
@@ -114,7 +114,11 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
         }
         const empty = method === "HEAD" || status === 204 || status === 205 || status === 304;
         if (empty) message.resume();
-        const stream = empty ? null : (Readable.toWeb(unpacked(message)) as unknown as ReadableStream<Uint8Array>);
+        const stream = empty
+          ? null
+          : (Readable.toWeb(
+              unpacked(message, message.headers["content-encoding"]),
+            ) as unknown as ReadableStream<Uint8Array>);
         resolve(new Response(stream, { status, statusText: message.statusMessage ?? "", headers: received }));
       } catch (error) {
         // A status or a header that there cannot be, or bytes that nobody can read. Thrown here it would end the whole program.
@@ -156,10 +160,23 @@ export const nodeFetch: FetchLike = async (url, init) => {
 };
 
 /**
+ * Deno's own `fetch`. A call that names an encoding itself, as a download does, gets packed bytes there as they came, and
+ * the header with them. Before Deno 2.8 they come unpacked, and without the header.
+ */
+const denoFetch: FetchLike = async (url, init) => {
+  const response = await fetch(url, init);
+  const encoding = response.headers.get("content-encoding");
+  if (!init.headers["accept-encoding"] || !encoding || !response.body) return response;
+  const bytes = unpacked(Readable.fromWeb(response.body as NodeReadableStream), encoding);
+  const { status, statusText, headers } = response;
+  return new Response(Readable.toWeb(bytes) as unknown as ReadableStream<Uint8Array>, { status, statusText, headers });
+};
+
+/**
  * Makes `nodeFetch` the one that the library sends with. Not in Deno, where only its own `fetch` can be relied on when a
  * call is stopped or its answer gets lost. And only where an answer can be made at all: the made-up browser of Jest has no
  * `Response`, and there the library says that it needs a `fetch`.
  */
 export const sendWithNode = (): void => {
-  if (!inDeno() && typeof Response === "function") runtime.fetch = nodeFetch;
+  if (typeof Response === "function") runtime.fetch = inDeno() ? denoFetch : nodeFetch;
 };
