@@ -9,10 +9,11 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { fileURLToPath } from "node:url";
-import type { Download } from "./download.js";
+import { type Download, MANAGE, type ManagedDownload } from "./download.js";
 import { NovitoraError } from "./errors.js";
 import { type LazyFile, ONE_REQUEST, OPEN, type Pieces } from "./files.js";
 import { nodeReason, sendWithNode } from "./node-fetch.js";
+import { nodeHasher } from "./node-hash.js";
 import { nodeEvents } from "./node-log.js";
 import { checkNames } from "./options.js";
 import { inDeno, runtime } from "./runtime.js";
@@ -21,6 +22,7 @@ import { inDeno, runtime } from "./runtime.js";
 // connection that uses the system's proxy and certificates.
 sendWithNode();
 runtime.events = nodeEvents;
+runtime.hasher = nodeHasher;
 runtime.reason = nodeReason;
 
 export * from "./index.js";
@@ -131,9 +133,9 @@ export const fromPath = (path: string | URL, options: { name?: string | undefine
  * the last byte is here nothing stands at that path, so a broken download leaves no half a file.
  */
 export const save = async (result: Download | Promise<Download>, path: string): Promise<string> => {
-  const download = await result;
+  let current = await result;
   if (typeof path !== "string") {
-    await download.stream.cancel().catch(() => {});
+    await current.stream.cancel().catch(() => {});
     throw new NovitoraError("save() takes a path.");
   }
   const isFolder =
@@ -143,10 +145,10 @@ export const save = async (result: Download | Promise<Download>, path: string): 
       (info) => info.isDirectory(),
       () => false,
     ));
-  const target = resolve(isFolder ? join(path, basename(download.name)) : path);
-  const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
+  const target = resolve(isFolder ? join(path, basename(current.name)) : path);
+  let mode: number | undefined;
   try {
-    if (download.isZip && !/\.zip$/i.test(target)) {
+    if (current.isZip && !/\.zip$/i.test(target)) {
       throw new NovitoraError(
         "The result is several files, so it comes as a ZIP. End the path with .zip, or take the files one by one: " +
           "`jobs.outputs(id)` has those of a job, and `jobs.list({ batch_id })` the jobs of a batch.",
@@ -157,16 +159,36 @@ export const save = async (result: Download | Promise<Download>, path: string): 
     // followed: in a folder that others can write to, it could lead to any file of this user.
     if (there && !there.isFile()) throw new NovitoraError(`${JSON.stringify(target)} is not a file, perhaps a folder.`);
     await mkdir(dirname(target), { recursive: true });
-    const source = Readable.fromWeb(download.stream as unknown as NodeReadableStream);
     // What only its owner could read stays so, from the first byte on.
-    const mode = there && there.mode & 0o777;
-    await pipeline(source, fs.createWriteStream(partial, { flags: "wx", ...(mode === undefined ? {} : { mode }) }));
-    if (mode !== undefined) await chmod(partial, mode);
-    await rename(partial, target);
+    mode = there && there.mode & 0o777;
   } catch (error) {
-    await download.stream.cancel().catch(() => {}); // when nothing has read it yet; otherwise it is closed already
-    await rm(partial, { force: true }).catch(() => {});
+    await current.stream.cancel().catch(() => {});
     throw aboutFile(`The result cannot be saved as ${target}`, error);
   }
-  return target;
+  const manager = (current as ManagedDownload)[MANAGE];
+  if (manager && !current.stream.locked) manager.claim();
+  for (;;) {
+    const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
+    try {
+      const source = Readable.fromWeb(current.stream as unknown as NodeReadableStream);
+      await pipeline(source, fs.createWriteStream(partial, { flags: "wx", ...(mode === undefined ? {} : { mode }) }));
+      if (mode !== undefined) await chmod(partial, mode);
+      await rename(partial, target);
+      return target;
+    } catch (error) {
+      await current.stream.cancel().catch(() => {}); // when nothing has read it yet; otherwise it is closed already
+      await rm(partial, { force: true }).catch(() => {});
+      if (manager) {
+        const next = await manager.retry(error).catch((retryError) => {
+          throw aboutFile(`The result cannot be saved as ${target}`, manager.finish(retryError));
+        });
+        if (next) {
+          current = next;
+          continue;
+        }
+        throw aboutFile(`The result cannot be saved as ${target}`, manager.finish(error));
+      }
+      throw aboutFile(`The result cannot be saved as ${target}`, error);
+    }
+  }
 };

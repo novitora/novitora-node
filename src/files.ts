@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { contentDigest, hasChecksum, hexSha256, matchesFile, sha256OfBlob } from "./checksum.js";
 import { oneLine } from "./clean.js";
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
 import { endsAs } from "./last-calls.js";
-import { jsonOf, type RequestOptions, segment, type Transport, uploadKey } from "./transport.js";
+import {
+  jsonOf,
+  pauseBefore,
+  type RequestOptions,
+  segment,
+  sleep,
+  TRIES,
+  type Transport,
+  uploadKey,
+} from "./transport.js";
 import { workOf } from "./watch.js";
 
 type FileObject = components["schemas"]["FileObject"];
@@ -220,16 +230,71 @@ export const sendFile = async (
   options: RequestOptions,
   patient = false,
 ): Promise<FileObject> => {
-  const own: RequestOptions = { ...options, idempotencyKey: key };
+  const maxTries = client.repeats(options) ? TRIES : 1;
   if (file.blob.size <= ONE_REQUEST) {
+    const whole = await sha256OfBlob(file.blob as Blob);
     const body = await formOf([["file", file]]);
     const headers = { "content-type": body.type };
     const call = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient, isStep: true };
-    return limit(() => client.calls.follow("upload", () => client.json<FileObject>(call, own)), options.signal);
+    return client.calls.follow("upload", async () => {
+      for (let attempt = 1; ; attempt++) {
+        const own: RequestOptions = {
+          ...options,
+          idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`,
+        };
+        const uploaded = await limit(() => client.json<FileObject>(call, own), options.signal);
+        if (matchesFile(uploaded, whole, null, file.blob.size)) return uploaded;
+        if (attempt >= maxTries) {
+          throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
+        }
+        await sleep(pauseBefore(attempt) as number, options.signal);
+      }
+    });
   }
 
-  return client.calls.follow("upload", () => sendParts(client, file, limit, own, patient));
+  return client.calls.follow("upload", async () => {
+    for (let attempt = 1; ; attempt++) {
+      const own: RequestOptions = {
+        ...options,
+        idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`,
+      };
+      const { uploaded, digests, parts } = await sendParts(client, file, limit, own, patient);
+      let matched = true;
+      if (parts && hasChecksum(uploaded)) {
+        for (const part of parts) {
+          if (!digests.has(part.offset)) {
+            const piece = await file.blob.slice(part.offset, part.offset + part.size);
+            digests.set(part.offset, await sha256OfBlob(piece));
+          }
+        }
+        const ordered = [...parts]
+          .sort((a, b) => a.offset - b.offset)
+          .map((part) => digests.get(part.offset) as Uint8Array);
+        matched = matchesFile(
+          uploaded,
+          ordered.length === 1 ? (ordered[0] as Uint8Array) : null,
+          ordered,
+          file.blob.size,
+        );
+      } else if (hexSha256(uploaded.sha256) !== null) {
+        const whole = await sha256OfBlob(await file.blob.slice(0, file.blob.size));
+        matched = matchesFile(uploaded, whole, null, file.blob.size);
+      } else {
+        matched = matchesFile(uploaded, null, null, file.blob.size);
+      }
+      if (!matched) {
+        if (attempt >= maxTries) {
+          throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
+        }
+        await sleep(pauseBefore(attempt) as number, options.signal);
+        continue;
+      }
+      return uploaded;
+    }
+  });
 };
+
+type UploadParts = NonNullable<FileObject["upload"]>["parts"];
 
 /** Sends a big file in parts, straight to where it is stored. */
 const sendParts = async (
@@ -238,16 +303,19 @@ const sendParts = async (
   limit: Limiter,
   own: RequestOptions,
   patient: boolean,
-): Promise<FileObject> => {
+): Promise<{ uploaded: FileObject; digests: Map<number, Uint8Array>; parts: UploadParts | undefined }> => {
   const { idempotencyKey: _, ...options } = own;
   const start = { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true };
   const ask = () => client.json<FileObject>({ ...start, patient, isStep: true }, own);
   let uploaded = await ask();
   const { id } = uploaded;
   const tell = (bytes: number) => workOf(options)?.progress("upload", bytes, blob.size, id);
+  const digests = new Map<number, Uint8Array>();
+  let lastParts: UploadParts | undefined;
   // The addresses work for about an hour. On a slow line they can end before the last part went: then ask for new ones.
   for (let round = 1; uploaded.upload; round++) {
     const { parts, headers } = uploaded.upload;
+    lastParts = parts;
     const missing = parts.filter((part) => !part.received);
     let there = blob.size - missing.reduce((sum, { size }) => sum + size, 0);
     tell(there); // more than 0 when an earlier try has sent some of them
@@ -261,11 +329,13 @@ const sendParts = async (
           if (expired) return;
           // Taken only now, when it is its turn: a piece can be in memory.
           const body = await blob.slice(part.offset, part.offset + part.size);
+          const digest = await sha256OfBlob(body);
+          digests.set(part.offset, digest);
           const call = {
             method: "PUT",
             path: client.link(part.url),
             body,
-            headers,
+            headers: { ...headers, "content-digest": contentDigest(digest) },
             auth: false,
             patient,
             isStep: true,
@@ -291,7 +361,7 @@ const sendParts = async (
     if (failure !== undefined && !expired) throw failure;
     if (!expired) {
       const look = { method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient, isStep: true };
-      return client.json<FileObject>(look, options);
+      return { uploaded: await client.json<FileObject>(look, options), digests, parts: lastParts };
     }
     if (round >= 5)
       throw endsAs(
@@ -300,7 +370,7 @@ const sendParts = async (
       );
     uploaded = await ask();
   }
-  return uploaded;
+  return { uploaded, digests, parts: lastParts };
 };
 
 /** What a start sends: a form that holds the files, or JSON that names them. */

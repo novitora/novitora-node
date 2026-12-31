@@ -30,7 +30,7 @@ export const endsAs = <Problem>(end: End, error: Problem): Problem => {
 };
 
 /** Undefined for a slip in the caller's own code, which was no call at all. */
-const endOf = (error: unknown): End | undefined => {
+export const endOf = (error: unknown): End | undefined => {
   if (error instanceof AbortError) return "stopped";
   if (error instanceof APITimeoutError) return "late";
   if (error instanceof APIConnectionError) return "broken";

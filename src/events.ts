@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { AbortError, APIError, APITimeoutError, didNothing, JobFailedError, requestIdOf } from "./errors.js";
+import { endOf } from "./last-calls.js";
 import { classOf, nameOf, onlyKnown } from "./report.js";
 import { hasEnded } from "./wait.js";
 import type { Watch } from "./watch.js";
@@ -54,7 +55,7 @@ export interface RetryEvent extends EventOf<"retry"> {
   readonly host: string;
   /** The number of the try that follows: 2 for the first repeat. */
   readonly attempt: number;
-  /** `connection_lost`, `timeout`, `rate_limited` (429), `unavailable` (425, 503) or `server_error`. */
+  /** `connection_lost`, `timeout`, `rate_limited` (429), `unavailable` (425, 503), `damaged` or `server_error`. */
   readonly reason: string;
   /** The pause before it. */
   readonly wait_ms: number;
@@ -118,8 +119,12 @@ const idOf = (thing: { id?: unknown } | undefined): Fields =>
 
 const reasonOf = (error: unknown): string => {
   if (error instanceof APITimeoutError) return "timeout";
-  if (!(error instanceof APIError)) return "connection_lost";
-  return error.status === 429 ? "rate_limited" : didNothing(error.status) ? "unavailable" : "server_error";
+  if (error instanceof APIError) {
+    if (error.status === 429) return "rate_limited";
+    if (error.status === 409 && error.retryable) return "damaged";
+    return didNothing(error.status) ? "unavailable" : "server_error";
+  }
+  return endOf(error) === "damaged" ? "damaged" : "connection_lost";
 };
 
 /** Without a port it is 443, the usual one of https. */

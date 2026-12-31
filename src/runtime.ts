@@ -15,6 +15,12 @@ export type FetchLike = (
   },
 ) => Promise<Response>;
 
+/** Incremental SHA-256 hasher, native in Node.js and plain JavaScript in browsers. */
+export interface Hasher {
+  update(chunk: Uint8Array): void;
+  digest(): Uint8Array;
+}
+
 /**
  * The part that differs between places to run in. The Node.js build replaces `fetch` with one that uses the
  * system's proxy and certificates (see `node-fetch.ts`); everywhere else it is the global one. And it has the
@@ -23,6 +29,7 @@ export type FetchLike = (
 export const runtime: {
   fetch: FetchLike | undefined;
   events?: (onEvent?: (event: NovitoraEvent) => void) => ReturnType<typeof openEvents>;
+  hasher?: () => Hasher;
   /** Why a connection failed, to go on after `The connection to … failed`. Node.js can say more about it. */
   reason: (cause: unknown) => string;
 } = {
