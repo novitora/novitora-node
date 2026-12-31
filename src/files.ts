@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import { contentDigest, hasChecksum, matchesFile, sha256OfBlob } from "./checksum.js";
+import { contentDigest, hasChecksum, hexSha256, matchesFile, sha256OfBlob } from "./checksum.js";
 import { oneLine } from "./clean.js";
 import { AbortError, APIError, InvalidRequestError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
@@ -243,7 +243,7 @@ export const sendFile = async (
           idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`,
         };
         const uploaded = await limit(() => client.json<FileObject>(call, own), options.signal);
-        if (matchesFile(uploaded, whole, null)) return uploaded;
+        if (matchesFile(uploaded, whole, null, file.blob.size)) return uploaded;
         if (attempt >= maxTries) {
           throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
         }
@@ -259,6 +259,7 @@ export const sendFile = async (
         idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`,
       };
       const { uploaded, digests, parts } = await sendParts(client, file, limit, own, patient);
+      let matched = true;
       if (parts && hasChecksum(uploaded)) {
         for (const part of parts) {
           if (!digests.has(part.offset)) {
@@ -269,13 +270,24 @@ export const sendFile = async (
         const ordered = [...parts]
           .sort((a, b) => a.offset - b.offset)
           .map((part) => digests.get(part.offset) as Uint8Array);
-        if (!matchesFile(uploaded, null, ordered)) {
-          if (attempt >= maxTries) {
-            throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
-          }
-          await sleep(pauseBefore(attempt) as number, options.signal);
-          continue;
+        matched = matchesFile(
+          uploaded,
+          ordered.length === 1 ? (ordered[0] as Uint8Array) : null,
+          ordered,
+          file.blob.size,
+        );
+      } else if (hexSha256(uploaded.sha256) !== null) {
+        const whole = await sha256OfBlob(await file.blob.slice(0, file.blob.size));
+        matched = matchesFile(uploaded, whole, null, file.blob.size);
+      } else {
+        matched = matchesFile(uploaded, null, null, file.blob.size);
+      }
+      if (!matched) {
+        if (attempt >= maxTries) {
+          throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
         }
+        await sleep(pauseBefore(attempt) as number, options.signal);
+        continue;
       }
       return uploaded;
     }

@@ -145,16 +145,8 @@ export const reprDigest = (header: string | null): string | null => {
   }
 };
 
-/** Streams a Blob through SHA-256, using the native hasher in Node.js or WebCrypto for small Blobs in browsers. */
+/** Streams a Blob through SHA-256. */
 export const sha256OfBlob = async (blob: Blob): Promise<Uint8Array> => {
-  if (
-    !runtime.hasher &&
-    typeof crypto !== "undefined" &&
-    typeof crypto.subtle?.digest === "function" &&
-    blob.size <= 64 * 1024 * 1024
-  ) {
-    return new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
-  }
   const hasher = createHasher();
   const reader = blob.stream().getReader();
   try {
@@ -182,17 +174,18 @@ export const hasChecksum = (uploaded: FileObject): boolean =>
 
 /**
  * Whether a `FileObject` from the API matches our locally computed checksums.
- * Returns true when the server did not include a comparable checksum.
+ * Falls back to comparing `size` when the server did not include a comparable checksum.
  */
 export const matchesFile = (
   uploaded: FileObject,
   whole: Uint8Array | null,
   parts: readonly Uint8Array[] | null,
+  size?: number,
 ): boolean => {
   const serverSha = hexSha256(uploaded.sha256);
   const serverParts = hexSha256(uploaded.sha256_parts);
   if (serverSha !== null && whole !== null) return serverSha === hexOf(whole);
   if (serverParts !== null && parts !== null) return serverParts === partsSha256(parts);
-  if (serverSha !== null && parts !== null && parts.length === 1) return serverSha === hexOf(parts[0] as Uint8Array);
+  if (size !== undefined && typeof uploaded.size === "number") return uploaded.size === size;
   return true;
 };

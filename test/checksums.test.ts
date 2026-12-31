@@ -407,12 +407,18 @@ it("conflicting Repr-Digest fails at once and direct stream reading errors at EO
   expect(error.job?.id).toBe("job_1");
 });
 
-it("downloads without checksum fields fall back to size comparison", async () => {
+it("uploads and downloads without checksum fields fall back to size comparison", async () => {
   const bytes = Buffer.from("legacy server payload");
   const { novitora, url } = await setup((req, res) => {
-    if (req.path !== "/legacy.bin") return json(res, 500, failure("unexpected"));
-    res.writeHead(200, { "content-length": String(bytes.length) });
-    res.end(bytes);
+    if (req.path === "/legacy.bin") {
+      res.writeHead(200, { "content-length": String(bytes.length) });
+      res.end(bytes);
+      return;
+    }
+    if (req.path === "/v1/files") {
+      return json(res, 201, { id: "file_wrong_size", name: "file", size: 3, status: "ready", sha256: null });
+    }
+    return json(res, 500, failure("unexpected"));
   });
   const done = job("succeeded", {
     output_count: 1,
@@ -421,4 +427,5 @@ it("downloads without checksum fields fall back to size comparison", async () =>
   });
   const got = await (await novitora.download(done as never)).bytes();
   expect(Buffer.from(got)).toEqual(bytes);
+  await expect(novitora.files.upload(bytes, { retries: false })).rejects.toThrow("checksum");
 });
