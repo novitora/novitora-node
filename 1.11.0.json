@@ -1,0 +1,20 @@
+{
+  "repository": "novitora-node",
+  "package": "@novitora/sdk",
+  "version": "1.11.0",
+  "commit": "169577871ed1122c79db5d4b67f6ab396d8e2513",
+  "files": {
+    "novitora-sdk-1.11.0.tgz": "sha512-NBHspKk0DRAAciLBuapfygwObkz+OCfDmdqGXVUEmgroYIsw0uBouVj+unWwGDKVnpm6IYAXZBlMFwdbgUdr4g=="
+  },
+  "pull_requests": {
+    "51": "remove the retired spec-drift workflow and script",
+    "52": "verify every upload and download by its sha256 checksum"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/actions.lock",
+    ".github/workflows/spec-drift.yml"
+  ],
+  "signed_at": "2026-12-31T01:33:37Z",
+  "key": "novitora-2026-1"
+}
