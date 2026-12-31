@@ -109,7 +109,9 @@ for await (const file of novitora.jobs.outputs(job.id)) await save(novitora.down
 ```
 
 A job with several files gives a ZIP, and the loop gives them one by one: `job.outputs` has only the first 100. A
-download that breaks goes on where it stopped. Results are deleted after 24 hours.
+download that breaks goes on where it stopped. Standalone uploads (`files.upload()`, batch files, and files over 20 MB
+in `run()`) and single-file downloads are checked against their SHA-256 checksum and tried again when bytes arrive
+damaged. Results are deleted after 24 hours.
 
 ## Many files at once
 

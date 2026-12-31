@@ -495,9 +495,11 @@ export class Transport {
         if (response.ok) return await read(response, opened, tried);
         const answer = await this.readAnswer(response).catch(() => undefined);
         if (response.status === 404 && call.method === "DELETE" && mayBeDone) return undefined as T;
+        const error = APIError.from(response.status, answer, response.headers);
         mayBeDone ||= isBroken(response.status);
         const isRefused = didNothing(response.status);
-        const again = isRefused || (isBroken(response.status) && always);
+        const again =
+          isRefused || ((isBroken(response.status) || (response.status === 409 && error.retryable)) && always);
         if (isRefused && call.patient && tries > 1 && retryAfterSeconds(response.headers) !== undefined) {
           const next = pauseBefore(tried, response.headers, true) as number;
           if (performance.now() - began + next < PATIENCE_MS) {
@@ -505,7 +507,6 @@ export class Transport {
             tried--; // it counts as no try
           }
         } else if (tried < tries && again) pause = pauseBefore(tried, response.headers);
-        const error = APIError.from(response.status, answer, response.headers);
         if (pause === undefined) throw error;
         watch.again(error, pause);
       } catch (cause) {
