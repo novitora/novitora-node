@@ -3,30 +3,23 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { BatchesWithRun } from "./batches.js";
 import { type Download, type DownloadSource, download } from "./download.js";
-import { JobFailedError, NovitoraError } from "./errors.js";
-import {
-  type FileInput,
-  type Limiter,
-  openFile,
-  prepareInput,
-  type StartBody,
-  sendFile,
-  uploadLimiter,
-} from "./files.js";
+import { JobFailedError, JobWarningError, NovitoraError } from "./errors.js";
+import { type FileInput, type Limiter, prepareInput, type StartBody, sendAny, uploadLimiter } from "./files.js";
 import type { components } from "./generated/openapi.js";
 import { Account, Deliveries, Files, Fonts, Formats, Jobs, Passes, Tools, Webhooks } from "./generated/resources.js";
 import type { ToolData, ToolInputs } from "./generated/tools.js";
-import { canWaitForOthers } from "./runtime.js";
+import { canWaitForOthers, runtime } from "./runtime.js";
 import {
+  asPiece,
   type CallSpec,
   type ClientOptions,
-  keyed,
   type RequestOptions,
   repeatKeyOf,
   segment,
   Transport,
+  within,
 } from "./transport.js";
-import { deadline, HOLD_SECONDS, hasEnded, JOB, now, secondsLeft, type WaitOptions, waitFor } from "./wait.js";
+import { checkWarnings, deadline, HOLD_SECONDS, hasEnded, now, type RunOptions, secondsLeft, waitFor } from "./wait.js";
 import { asRun, workOf } from "./watch.js";
 
 type Schemas = components["schemas"];
@@ -42,8 +35,8 @@ export type Job<Name extends string = string> = Schemas["Job"] & {
 export type FileObject = Schemas["FileObject"];
 
 /** What was prepared, as the part of a call that carries it. */
-const carried = (body: StartBody): Pick<CallSpec, "body" | "json" | "headers"> =>
-  "body" in body ? { ...body, headers: { "content-type": body.body.type } } : body;
+const carried = (start: StartBody): Pick<CallSpec, "body" | "json" | "headers"> =>
+  "body" in start ? { body: start.body, headers: { "content-type": start.body.type } } : { json: start.json };
 
 /** The calls for files, and `upload`, which makes several of them. */
 class FilesWithUpload extends Files {
@@ -61,10 +54,7 @@ class FilesWithUpload extends Files {
     file: Exclude<FileInput, string | { readonly id: string }>,
     options: RequestOptions = {},
   ): Promise<FileObject> {
-    const key = repeatKeyOf(options);
-    const opened = await openFile(file, "file");
-    const own = this.#client.asOne(options);
-    return keyed(key, () => sendFile(this.#client, opened, key, uploadLimiter(this.#uploads), own));
+    return asPiece(this.#client, options, (own) => sendAny(this.#client, file, this.#uploads, own));
   }
 }
 
@@ -84,12 +74,10 @@ class FontsWithAdd extends Fonts {
    * font's licence allows that. It takes some seconds until the font is `ready`: read it again with `get()`.
    */
   async add(input: Schemas["FontInput"], options: RequestOptions = {}): Promise<Schemas["Font"]> {
-    const key = repeatKeyOf(options);
-    return keyed(key, async () => {
-      const own = this.#client.asOne(options);
-      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), own);
+    return asPiece(this.#client, options, async (own) => {
+      const body = await prepareInput(this.#client, input, this.#uploads, own);
       const call: CallSpec = { method: "POST", path: "/v1/fonts", takesKey: true, ...carried(body) };
-      return this.#client.json<Schemas["Font"]>(call, { ...own, idempotencyKey: key });
+      return this.#client.json<Schemas["Font"]>(call, own);
     });
   }
 }
@@ -144,24 +132,27 @@ export class Novitora {
    * connection never makes a second job.
    *
    * Throws `JobFailedError` when the job failed or was canceled, with the job on the error. With `maxWait` you get the
-   * unfinished job when that time is over, so look at its `status`.
+   * unfinished job when that time is over, so look at its `status`. `maxTotal` limits all of the call, and throws.
    */
-  run<Name extends ToolName>(tool: Name, input: ToolInput<Name>, options?: WaitOptions): Promise<Job<Name>>;
+  run<Name extends ToolName>(tool: Name, input: ToolInput<Name>, options?: RunOptions): Promise<Job<Name>>;
   /** A tool that is newer than this version of the library. */
   run<Name extends string>(
     tool: Name extends ToolName ? never : Name,
     input: Record<string, unknown>,
-    options?: WaitOptions,
+    options?: RunOptions,
   ): Promise<Job>;
-  async run(tool: string, input: Record<string, unknown>, options: WaitOptions = {}): Promise<Job> {
+  async run(tool: string, input: Record<string, unknown>, options: RunOptions = {}): Promise<Job> {
+    checkWarnings(options.failOnWarnings);
     const until = deadline(options.maxWait);
-    const own = this.#client.asOne(options);
-    return asRun(tool, own, async () => {
-      const { maxWait: _, onUpdate, ...plain } = own;
-      const job = await this.#start(tool, input, plain, until);
-      onUpdate?.(job);
-      return this.#wait(job, own, until);
-    });
+    const all = this.#client.asOne({ ...options, idempotencyKey: repeatKeyOf(options) });
+    return asRun(tool, all, () =>
+      asPiece(this.#client, all, async (own, end) => {
+        const { maxWait: _, onUpdate, failOnWarnings: __, ...plain } = own;
+        const job = await this.#start(tool, input, plain, until, end);
+        onUpdate?.(job);
+        return this.#wait(job, own, until, end);
+      }),
+    );
   }
 
   /** Starts a tool and gives the job at once, usually `queued`. `wait(job)` waits for it later, also from another program. */
@@ -176,20 +167,22 @@ export class Novitora {
   }
 
   /** Waits for a job, given as it is or by its id. The same rules as `run()`. */
-  async wait<Name extends string = string>(job: Job<Name> | string, options: WaitOptions = {}): Promise<Job<Name>> {
+  async wait<Name extends string = string>(job: Job<Name> | string, options: RunOptions = {}): Promise<Job<Name>> {
+    checkWarnings(options.failOnWarnings);
     const until = deadline(options.maxWait);
     const known = typeof job === "string" ? undefined : job;
     const id = typeof job === "string" ? job : job?.id;
     if (typeof id !== "string") throw new NovitoraError("wait() takes a job, or its id.");
-    return (await this.#wait(known, this.#client.asOne(options), until, id)) as Job<Name>;
+    const all = this.#client.asOne(options);
+    return (await within(all, (own, end) => this.#wait(known, own, until, end, id))) as Job<Name>;
   }
 
   /**
    * Fetches a result: of a job (a ZIP when it made several files), of a batch (a ZIP) or one file. It uses the link, or the API itself
    * when there is none, and goes on where it stopped when the connection breaks.
    */
-  async download(source: DownloadSource, options: RequestOptions = {}): Promise<Download> {
-    return download(this.#client, source, this.#client.asOne(options));
+  download(source: DownloadSource, options: RequestOptions = {}): Promise<Download> {
+    return download(this.#client, source, options);
   }
 
   /** Any call of the API, also one that is newer than this library. */
@@ -217,16 +210,21 @@ export class Novitora {
     );
   }
 
-  /** With `until`, the answer may wait for the end of the job, as long as there is time. */
-  async #start(tool: string, input: Record<string, unknown>, options: RequestOptions, until = now()): Promise<Job> {
+  /** With `until`, the answer may wait for the end of the job, as long as there is time until then and until `end`. */
+  async #start(
+    tool: string,
+    input: Record<string, unknown>,
+    options: RequestOptions,
+    until = now(),
+    end = Number.POSITIVE_INFINITY,
+  ): Promise<Job> {
     if (typeof input !== "object" || input === null)
       throw new NovitoraError("The second value is an object with the tool's fields.");
     const path = `/v1/tools/${segment(tool)}`;
-    const key = repeatKeyOf(options);
-    const own = this.#client.asOne(options);
-    return keyed(key, async () => {
-      const body = await prepareInput(this.#client, input, key, uploadLimiter(this.#uploads), own);
-      const hold = Math.min(HOLD_SECONDS, secondsLeft(until)); // of what the uploads have left over
+    return asPiece(this.#client, options, async (own) => {
+      const body = await prepareInput(this.#client, input, this.#uploads, own);
+      // Of what the uploads have left over. A second less than all of it, so that the job is known before the end.
+      const hold = Math.max(0, Math.min(HOLD_SECONDS, secondsLeft(until), secondsLeft(end) - 1));
       const call: CallSpec = {
         method: "POST",
         path,
@@ -234,15 +232,22 @@ export class Novitora {
         ...carried(body),
         ...(hold > 0 ? { query: { wait: hold }, hold } : {}),
       };
-      const job = await this.#client.json<Job>(call, { ...own, idempotencyKey: key });
+      const job = await this.#client.json<Job>(call, own);
+      runtime.remember?.(job.id, body.sent);
       workOf(own)?.status(job);
       return job;
     });
   }
 
-  async #wait(first: Job | undefined, options: WaitOptions, until: number, id?: string): Promise<Job> {
-    const job = await waitFor(this.#client, JOB, first, options, until, id);
+  async #wait(first: Job | undefined, options: RunOptions, until: number, end: number, id?: string): Promise<Job> {
+    const { failOnWarnings = false, ...waiting } = options;
+    const job = await waitFor(this.#client, "jobs", first, waiting, until, end, id);
     if (hasEnded(job) && job.status !== "succeeded") throw new JobFailedError(job as Schemas["Job"]);
+    const warnings = failOnWarnings === false || !hasEnded(job) ? [] : (job.warnings ?? []);
+    const chosen = Array.isArray(failOnWarnings)
+      ? warnings.filter(({ code }) => failOnWarnings.includes(code))
+      : warnings;
+    if (chosen.length > 0) throw new JobWarningError(job as Schemas["Job"], chosen);
     return job;
   }
 }

@@ -57,6 +57,7 @@ A tool that is newer than your version of this library works too, by its name.
 | `"file_…"`, `"job_…"`                       | A file or a job you already have                                          |
 | A job, or one of its `outputs`              | The result of one tool goes into the next, also before it has ended       |
 | `File`, `Blob`, bytes, a `fetch` `Response` | The file itself. Give bytes a name with `new File([bytes], "photo.heic")` |
+| `fromStream(stream, { name, size })`        | A file that is still on its way, see [below](#files-of-any-size)          |
 
 Text is never read as a path. So an address that a visitor types can never make your server send one of its own files.
 
@@ -86,6 +87,98 @@ Files of up to 20 MB in all travel with the job, and `jobs.delete()` deletes the
 link or an id, and those you upload are sent on their own; `files.delete(id)` deletes such a file before its 24 hours
 are over. The job has the id in `inputs`.
 
+## Files of any size
+
+A file from a store, from a visitor or from another program does not have to be saved first. `fromStream` sends it in
+parts while it arrives:
+
+```ts
+import { fromStream } from "@novitora/sdk";
+
+export async function POST(request: Request) {
+  const size = Number(request.headers.get("content-length"));
+  const file = fromStream(request.body, { name: "film.mov", size });
+  const { id } = await novitora.start("convert", { file, to: "mp4" });
+  return Response.json({ id });
+}
+```
+
+It takes the streams of the web and of Node.js, and everything that gives bytes in a `for await`. The library holds at
+most 64 MB of it at a time, and a connection that breaks costs one part, not the whole file.
+
+- **`size`** is the exact number of bytes. When the stream has more or fewer, nothing starts, and the error has both
+  numbers. Without `size` the library collects the whole file first, up to 95 MB or up to your `maxInMemory`, and
+  refuses more.
+- **A stream can be read only once.** Make a new one before you make the same call again. A part that arrives damaged is
+  sent again by itself. Should the whole file not match its checksum in the end, you get an error and nothing starts: take
+  a new stream and a new `idempotencyKey`.
+- **A Cloudflare Worker** has 128 MB of memory, which is enough. One request may make 50 calls on Cloudflare's free plan
+  and 10,000 on a paid one, and a stream of 1 GB takes about 45: use `start()` there, because `run()` asks again and
+  again until the job is done.
+
+### From a store, and back
+
+Amazon S3, with `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`:
+
+```ts
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
+
+const s3 = new S3Client();
+const film = await s3.send(new GetObjectCommand({ Bucket: "films", Key: "talk.mov" }));
+const file = fromStream(film.Body, { name: "talk.mov", size: film.ContentLength });
+const job = await novitora.run("convert", { file, to: "mp4" });
+
+const result = await novitora.download(job);
+await new Upload({ client: s3, params: { Bucket: "films", Key: result.name, Body: result.stream } }).done();
+```
+
+Cloudflare R2, in a Worker:
+
+```ts
+const film = await env.FILMS.get("talk.mov");
+const file = fromStream(film?.body, { name: "talk.mov", size: film?.size });
+const job = await novitora.run("convert", { file, to: "mp4" });
+
+const result = await novitora.download(job);
+const { readable, writable } = new FixedLengthStream(result.size ?? 0); // R2 wants to know the length
+await Promise.all([result.stream.pipeTo(writable), env.FILMS.put(result.name, readable)]);
+```
+
+Google Cloud Storage, with `@google-cloud/storage`:
+
+```ts
+import { pipeline } from "node:stream/promises";
+import { Storage } from "@google-cloud/storage";
+
+const films = new Storage().bucket("films");
+const [{ size }] = await films.file("talk.mov").getMetadata();
+const file = fromStream(films.file("talk.mov").createReadStream(), { name: "talk.mov", size: Number(size) });
+const job = await novitora.run("convert", { file, to: "mp4" });
+
+const result = await novitora.download(job);
+await pipeline(result, films.file(result.name).createWriteStream());
+```
+
+Azure Blob Storage, with `@azure/storage-blob`:
+
+```ts
+import { Readable } from "node:stream";
+import { BlobServiceClient } from "@azure/storage-blob";
+
+const azure = BlobServiceClient.fromConnectionString(process.env.AZURE_STORAGE_CONNECTION_STRING ?? "");
+const films = azure.getContainerClient("films");
+const film = await films.getBlobClient("talk.mov").download();
+const file = fromStream(film.readableStreamBody, { name: "talk.mov", size: film.contentLength });
+const job = await novitora.run("convert", { file, to: "mp4" });
+
+const result = await novitora.download(job);
+await films.getBlockBlobClient(result.name).uploadStream(Readable.from(result, { objectMode: false }));
+```
+
+Can your store make a link that opens the file? Then give that link as `file`, and nothing goes through your program.
+The result can go straight into your store too: [Your own storage](https://novitora.com/docs/api/your-storage).
+
 ## Wait, or don't
 
 ```ts
@@ -100,6 +193,31 @@ const { id } = await novitora.start("convert", { file: fromPath("film.mov"), to:
 await novitora.wait(id);
 ```
 
+`maxTotal` is another limit, for all of the call:
+
+- `maxWait` limits only the waiting. Then you get the job as it is, and nothing is lost.
+- `maxTotal` limits sending, repeats and waiting together, and in `download()` and `save()` the fetching. Then you get an
+  `APITimeoutError`, with the `job` if there is one, and with the `idempotencyKey`.
+- Both are in milliseconds and can stand together. A `signal` ends a call at any moment.
+
+A job can succeed and still have something to say, such as "a font was replaced". `failOnWarnings` makes that an error,
+for every warning (`true`) or for those that you name:
+
+```ts
+import { JobWarningError } from "@novitora/sdk";
+
+try {
+  await novitora.run(
+    "convert",
+    { file: fromPath("invoice.docx"), to: "pdf" },
+    { maxTotal: 600_000, failOnWarnings: ["font_replaced", "left_out"] },
+  );
+} catch (error) {
+  if (!(error instanceof JobWarningError)) throw error;
+  console.log(error.message); // the job is on the error, and its result can be fetched
+}
+```
+
 ## Save the result
 
 ```ts
@@ -109,9 +227,17 @@ for await (const file of novitora.jobs.outputs(job.id)) await save(novitora.down
 ```
 
 A job with several files gives a ZIP, and the loop gives them one by one: `job.outputs` has only the first 100. A
-download that breaks goes on where it stopped. Standalone uploads (`files.upload()`, batch files, and files over 20 MB
-in `run()`) and single-file downloads are checked against their SHA-256 checksum and tried again when bytes arrive
-damaged. Results are deleted after 24 hours.
+download that breaks goes on where it stopped. Standalone uploads (`files.upload()`, batch files, and files and streams over
+20 MB in `run()`) and single-file downloads are checked against their SHA-256 checksum and tried again when bytes arrive
+damaged. Results are deleted after 24 hours, or as soon as you have them:
+
+```ts
+await save(novitora.download(job), "out/", { thenDelete: true });
+```
+
+When the file is whole and on your disk, the job is deleted from our servers, and with it what the library sent for it.
+A file that you uploaded or named by its id stays. When the job has a file that you did not save, such as the text that
+`ocr-pdf` gives beside the PDF, only what you saved is deleted, and a line on the console says so.
 
 ## Many files at once
 
@@ -308,6 +434,7 @@ All of them are a `NovitoraError`.
 | Error                                   | When                                                                         |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
 | `JobFailedError`                        | The job failed or was canceled. `job` and `code` say more. It cost nothing   |
+| `JobWarningError`                       | It succeeded, with a warning that `failOnWarnings` names. `job`, `warnings`  |
 | `InvalidRequestError`                   | 400, 413, 415, 422: `param` names the field                                  |
 | `AuthenticationError`                   | 401: the key is wrong or over                                                |
 | `PaymentRequiredError`                  | 402: no credits, or a cap is reached                                         |
@@ -386,7 +513,7 @@ request, its id, how many tries), and nothing secret either.
 The library calls Novitora only when your program does. With a request it says:
 
 - **Who asks:** the library and its version, the version of Node.js, the system and the processor, as in
-  `User-Agent: novitora-node/1.9.0 (Node.js/24.4.0; linux x64)`, and from the second try on which one it is, in
+  `User-Agent: novitora-node/1.12.0 (Node.js/24.4.0; linux x64)`, and from the second try on which one it is, in
   `Novitora-Attempt`.
 - **How your calls before it ended:** for a start, an upload, a wait or a download, and for any other call without an
   answer, whether it went well, was refused, ran out of time, broke off, came damaged or was stopped, after how many

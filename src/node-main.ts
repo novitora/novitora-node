@@ -5,11 +5,13 @@ import { nodeReason, sendWithNode } from "./node-fetch.js";
 import { nodeHasher } from "./node-hash.js";
 import { nodeEvents } from "./node-log.js";
 import { runtime } from "./runtime.js";
+import { remember } from "./then-delete.js";
 
 // What `@novitora/sdk` is in Node.js: the same names as everywhere, over the system's proxy and certificates.
 sendWithNode();
 runtime.events = nodeEvents;
 runtime.hasher = nodeHasher;
+runtime.remember = remember;
 runtime.reason = nodeReason;
 
 export * from "./index.js";

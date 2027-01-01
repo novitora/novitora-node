@@ -2,12 +2,21 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Answers, names and links that nobody expects: from something that stands between, or from a file with an odd name.
+import { createReadStream } from "node:fs";
 import { chmod, mkdtemp, readdir, rm, stat, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { APIConnectionError, fromPath, JobFailedError, Novitora, NovitoraError, save } from "../src/node.js";
+import {
+  APIConnectionError,
+  fromPath,
+  fromStream,
+  JobFailedError,
+  Novitora,
+  NovitoraError,
+  save,
+} from "../src/node.js";
 import { type Answer, failure, job, json, serve } from "./server.js";
 
 const KEY = "nvt_live_eu_topsecret";
@@ -127,10 +136,15 @@ it("a part of a file goes to no other kind of address, and an id is no path", as
     if (request.method !== "POST") return json(response, 200, {});
     json(response, 201, { id: "..", upload });
   });
+  const size = 21 * 1024 * 1024;
+  const arriving = () => fromStream(createReadStream(big), { name: "big.mov", size });
+  (upload.parts[0] as { size: number }).size = size;
   await expect(novitora.files.upload(fromPath(big))).rejects.toThrow("cannot be used");
+  await expect(novitora.files.upload(arriving())).rejects.toThrow("cannot be used");
   (upload.parts[0] as { url: string }).url = `${url}/part`;
   await expect(novitora.files.upload(fromPath(big))).rejects.toThrow("not an id");
-  expect(seen.map((one) => one.method)).toEqual(["POST", "POST", "PUT"]);
+  await expect(novitora.files.upload(arriving())).rejects.toThrow("not an id");
+  expect(seen.map((one) => one.method)).toEqual(["POST", "POST", "POST", "PUT", "POST", "PUT"]);
 });
 
 it("a result's name is a plain one on every system", async () => {

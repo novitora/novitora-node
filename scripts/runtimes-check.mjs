@@ -9,12 +9,13 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { AbortError, fromPath, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
+import { AbortError, fromPath, fromStream, Novitora, save, verifyWebhook } from "../dist/esm/node.js";
 import { nodeWebhookHandler, webhookHandler } from "../dist/esm/webhook-handlers.js";
 
 if (globalThis.Deno) delete globalThis.Buffer; // Supabase is a Deno without it
@@ -27,6 +28,7 @@ const PART = 6 * MB;
 const got = new Map();
 let form;
 let requests = 0;
+const deleted = [];
 const ranges = [];
 let cut;
 let packs = false;
@@ -71,7 +73,11 @@ const server = createServer(async (request, response) => {
     if (ranges.push(from) > 1) return void response.end(rest);
     response.write(rest.subarray(0, 100_000));
     cut = () => response.destroy();
-  } else if (pathname.startsWith("/v1/files/")) json({ id: "file_1", upload: null });
+  } else if (request.method === "DELETE") {
+    deleted.push(pathname);
+    response.writeHead(204).end();
+  } else if (pathname === "/film") response.writeHead(200).end(big);
+  else if (pathname.startsWith("/v1/files/")) json({ id: "file_1", upload: null });
   else {
     if (request.headers["content-type"]?.startsWith("multipart/")) form = body;
     json({
@@ -102,6 +108,22 @@ try {
   const whole = Buffer.concat([...got].sort(([a], [b]) => a - b).map(([, bytes]) => bytes));
   assert.equal(hash(whole), hash(big), "a big file did not arrive whole");
 
+  // Files that are still on their way: from another server, and from a stream of Node.js.
+  for (const [from, stream] of [
+    ["a fetch", (await fetch(`${address}/film`)).body],
+    ["a stream of Node.js", createReadStream(join(folder, "big.bin"))],
+  ]) {
+    got.clear();
+    const file = fromStream(stream, { name: "film.bin", size: big.length });
+    const done = await novitora.run("convert", { file, to: "pdf" }, { maxTotal: 60_000 });
+    const all = Buffer.concat([...got].sort(([a], [b]) => a - b).map(([, bytes]) => bytes));
+    assert.equal(hash(all), hash(big), `what came from ${from} did not arrive whole`);
+    ranges.push(0); // no break in this one
+    await save(novitora.download(done), `${folder}/streams/`, { thenDelete: true });
+    assert.deepEqual(deleted.splice(0).sort(), ["/v1/files/file_1", "/v1/jobs/job_1"]);
+    ranges.length = 0;
+  }
+
   const received = [];
   for await (const chunk of (await novitora.download(job)).stream) {
     received.push(chunk);
@@ -124,8 +146,12 @@ try {
 
   const began = Date.now();
   const stopped = novitora.start("silent", {}, { signal: AbortSignal.timeout(300) });
-  const late = new Promise((_, reject) => setTimeout(() => reject(new Error("the call goes on")), 5000).unref?.());
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("the call goes on")), 5000);
+  });
   await assert.rejects(Promise.race([stopped, late]), AbortError, "a call that was stopped did not end");
+  clearTimeout(timer);
   assert.ok(silent === 1 && Date.now() - began < 3000, `it was sent ${silent} times`);
 
   const secret = randomBytes(24);

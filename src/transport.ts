@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { hexOf } from "./checksum.js";
 import { oneLine } from "./clean.js";
 import {
   AbortError,
@@ -8,15 +9,16 @@ import {
   APIError,
   APITimeoutError,
   didNothing,
+  FACTS,
   isBroken,
   NovitoraError,
   quoted,
   retryAfterSeconds,
 } from "./errors.js";
 import type { NovitoraEvent, openEvents } from "./events.js";
-import { type Kind, LastCalls } from "./last-calls.js";
+import { NO_CALLS, OVER } from "./last-calls.js";
 import { checkNames } from "./options.js";
-import { env, type FetchLike, inWebPage, runtime, surroundings } from "./runtime.js";
+import { env, type FetchLike, inWebPage, runtime } from "./runtime.js";
 import { VERSION } from "./version.js";
 import { Watch, WORK, workOf } from "./watch.js";
 
@@ -76,6 +78,12 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Milliseconds this request may take. */
   timeout?: number | undefined;
+  /**
+   * Milliseconds for all of the call, more than 0: sending, repeats and waiting together, and for a download until its
+   * last byte is here. When they are over you get an `APITimeoutError`, with the job on it if one has started, and with
+   * the repeat key. In a list it counts for each page.
+   */
+  maxTotal?: number | undefined;
   /** `false` never sends this request twice. */
   retries?: boolean | undefined;
   /** Names this piece of work, so that a repeat never does it twice. A new one for each call when left out. */
@@ -98,6 +106,7 @@ const CLIENT_OPTIONS = {
 const REQUEST_OPTIONS = {
   signal: true,
   timeout: true,
+  maxTotal: true,
   retries: true,
   idempotencyKey: true,
   headers: true,
@@ -113,7 +122,7 @@ export interface CallSpec {
   path: string;
   query?: object | undefined;
   json?: unknown;
-  body?: Blob;
+  body?: Blob | Uint8Array;
   headers?: Record<string, string> | undefined;
   /** False for calls that need no key. */
   auth?: boolean;
@@ -153,22 +162,89 @@ export const segment = (value: string): string => {
   throw new NovitoraError(`This is not an id or a name: ${JSON.stringify(value)}`);
 };
 
-export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new AbortError());
-    const stop = () => {
-      clearTimeout(timer);
-      reject(new AbortError());
-    };
-    const timer = setTimeout(
-      () => {
-        signal?.removeEventListener("abort", stop);
-        resolve();
-      },
-      Math.min(ms, LONGEST_TIMER_MS),
-    );
-    signal?.addEventListener("abort", stop, { once: true });
+export const sleep = (ms: number, signal?: AbortSignal): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waiting = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, Math.min(ms, LONGEST_TIMER_MS));
   });
+  return orStopped(waiting, signal).finally(() => clearTimeout(timer));
+};
+
+/** Stops when one of the two does. */
+export const either = (one: AbortSignal | undefined, other: AbortSignal): AbortSignal =>
+  one ? AbortSignal.any([one, other]) : other;
+
+/** Waits for the work, but no longer than until `signal` stops it. For what does not listen to a signal itself. */
+export const orStopped = <T>(work: T | PromiseLike<T>, signal: AbortSignal | undefined): Promise<T> => {
+  const working = Promise.resolve(work);
+  if (!signal) return working;
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(new AbortError());
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+    working.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+};
+
+/** In the options of a call with `maxTotal`: looks whether its time is over. */
+const CLOCK: unique symbol = Symbol("novitora.clock");
+
+/** The clock of a call with `maxTotal`. It stops the work as the caller's own `signal` does. */
+export interface Clock {
+  options: RequestOptions;
+  /** When the time is over, as `performance.now()` counts. */
+  end: number;
+  stop: () => void;
+  /** The error for the caller: a stop that came from this clock is a time that ran out. */
+  why: (error: unknown) => unknown;
+}
+
+export const clockOf = (total: number, { maxTotal: _, ...options }: RequestOptions): Clock => {
+  checkTime("maxTotal", total);
+  const over = new AbortController();
+  const end = performance.now() + total;
+  let rang = false;
+  const ring = () => {
+    rang ||= !options.signal?.aborted;
+    over.abort(OVER);
+  };
+  const timer = setTimeout(ring, Math.min(total, LONGEST_TIMER_MS));
+  /** A program that was busy with something else has not heard the timer yet. */
+  const check = () => {
+    if (performance.now() >= end) ring();
+  };
+  return {
+    options: { ...options, signal: either(options.signal, over.signal), [CLOCK]: check } as RequestOptions,
+    end,
+    stop: () => clearTimeout(timer),
+    why: (error) => {
+      if (!rang || !(error instanceof AbortError)) return error;
+      const more = error.message === new AbortError().message ? "" : ` ${error.message}`;
+      const late = new APITimeoutError(`The ${total / 1000} seconds of \`maxTotal\` are over.${more}`);
+      for (const fact of ["job", "batch", "idempotencyKey", FACTS] as const) {
+        const known = Object.getOwnPropertyDescriptor(error, fact);
+        if (known) Object.defineProperty(late, fact, known);
+      }
+      return late;
+    },
+  };
+};
+
+/** Does the work within `maxTotal`, when there is one. The work gets options without it, and when its time is over. */
+export const within = async <T, O extends RequestOptions>(
+  options: O,
+  work: (options: O, end: number) => Promise<T>,
+): Promise<T> => {
+  if (options.maxTotal === undefined) return work(options, Number.POSITIVE_INFINITY);
+  const clock = clockOf(options.maxTotal, options);
+  try {
+    return await work(clock.options as O, clock.end);
+  } catch (error) {
+    throw clock.why(error);
+  } finally {
+    clock.stop();
+  }
+};
 
 /**
  * Milliseconds until the next try, or undefined when the caller has to decide. `tried` counts from 1. Whoever is patient
@@ -188,9 +264,9 @@ export const pauseBefore = (tried: number, headers?: Headers, patient = false): 
 };
 
 /** Refuses what no timer can count, and what would make every request fail. */
-const checkTimeout = (value: number): number => {
+const checkTime = (name: string, value: number): number => {
   if (typeof value !== "number" || !(value > 0) || value === Number.POSITIVE_INFINITY)
-    throw new NovitoraError("timeout is a number of milliseconds, more than 0.");
+    throw new NovitoraError(`${name} is a number of milliseconds, more than 0.`);
   return value;
 };
 
@@ -204,12 +280,22 @@ export const keyed = async <T>(key: string | undefined, work: () => Promise<T>):
   }
 };
 
+/** Does a piece of work of several requests within `maxTotal` and under one repeat key, which the work gets with its options. */
+export const asPiece = <T, O extends RequestOptions>(
+  client: Transport,
+  options: O,
+  work: (own: O & { idempotencyKey: string }, end: number) => Promise<T>,
+): Promise<T> => {
+  const key = repeatKeyOf(options);
+  return within(client.asOne(options), (own, end) => keyed(key, () => work({ ...own, idempotencyKey: key }, end)));
+};
+
 type Opened = ReturnType<typeof openEvents>;
 
 export class Transport {
   readonly baseURL: string;
   /** How the calls before this one ended. */
-  readonly calls: LastCalls;
+  readonly calls: typeof NO_CALLS;
   // Really private: whoever prints the client must not print the key.
   readonly #apiKey: ClientOptions["apiKey"];
   readonly #headers: Record<string, string>;
@@ -243,14 +329,16 @@ export class Transport {
           "without a name or a password in it.",
       );
     }
-    this.timeout = checkTimeout(options.timeout ?? DEFAULT_TIMEOUT_MS);
+    this.timeout = checkTime("timeout", options.timeout ?? DEFAULT_TIMEOUT_MS);
     this.retries = options.retries ?? true;
     const chosen = options.fetch ?? runtime.fetch;
     if (!chosen) throw new NovitoraError("There is no fetch here: pass one as `fetch`.");
     this.fetch = chosen;
     this.#headers = options.headers ?? {};
-    this.userAgent = [options.userAgent, `novitora-node/${VERSION} (${surroundings()})`].filter(Boolean).join(" ");
-    this.calls = new LastCalls(options.telemetry !== false && !inWebPage());
+    this.userAgent = [options.userAgent, `novitora-node/${VERSION}${runtime.surroundings?.() ?? ""}`]
+      .filter(Boolean)
+      .join(" ");
+    this.calls = (options.telemetry !== false && !inWebPage() && runtime.calls?.()) || NO_CALLS;
     this.guarded = inWebPage() && !options.dangerouslyAllowBrowser;
     if (typeof this.#apiKey === "string") this.checkKey(this.#apiKey);
     const { onEvent } = options;
@@ -280,9 +368,9 @@ export class Transport {
     }
   }
 
-  private async key(): Promise<string> {
+  private async key(signal: AbortSignal | undefined): Promise<string> {
     const given = this.#apiKey;
-    const key = typeof given === "function" ? textOf(await given()) : given;
+    const key = typeof given === "function" ? textOf(await orStopped(given(), signal)) : given;
     if (!key) {
       throw new NovitoraError(
         "There is no API key: pass `apiKey` or set NOVITORA_API_KEY. Make one at https://novitora.com/account/api-keys.",
@@ -374,6 +462,11 @@ export class Transport {
     return options.retries ?? this.retries;
   }
 
+  /** A `fetch` of the caller's was promised text or a Blob. Every other takes bytes too, which need no second copy. */
+  get takesBytes(): boolean {
+    return this.fetch === runtime.fetch;
+  }
+
   private address(call: CallSpec): { url: string; own: boolean } {
     const whole = WHOLE_ADDRESS.test(call.path);
     const url = new URL(whole ? call.path : `${this.baseURL}/${call.path.replace(/^\/+/, "")}`);
@@ -394,42 +487,23 @@ export class Transport {
     options: RequestOptions,
     read: (response: Response, opened: () => void, tried: number) => Promise<T>,
   ): Promise<T> {
+    if (options.maxTotal !== undefined) return within(options, (own) => this.send(call, own, read));
     // One key for the call as a whole, so all its tries are the same piece of work.
     const key = call.takesKey ? repeatKeyOf(options) : undefined;
-    const work = (note?: (response: Response) => void) =>
-      keyed(key, async () => {
-        const watch = call.watch ?? new Watch(this.asOne(options));
-        const noted: typeof read = (response, opened, tried) => {
-          note?.(response);
-          return read(response, opened, tried);
-        };
-        let failure: unknown;
-        try {
-          return await this.tries(call, options, noted, key, watch);
-        } catch (error) {
-          failure = error;
-          throw error;
-        } finally {
-          if (!call.watch) watch.end(failure);
-        }
-      });
-    return call.isStep ? work() : this.told(call, work);
-  }
-
-  /** Does a call of one request, and keeps how it ended. */
-  private async told<T>(call: CallSpec, work: (note: (response: Response) => void) => Promise<T>): Promise<T> {
-    const end = this.calls.begin(kindOf(call));
-    let id: string | null = null;
-    try {
-      const result = await work((response) => {
-        id = response.headers.get("request-id");
-      });
-      end(undefined, id);
-      return result;
-    } catch (error) {
-      end(error, id);
-      throw error;
-    }
+    return keyed(key, async () => {
+      const watch = call.watch ?? new Watch(this.asOne(options));
+      const end = call.isStep ? undefined : this.calls.begin(call, options.signal);
+      let failure: unknown;
+      try {
+        return await this.tries(call, options, read, key, watch);
+      } catch (error) {
+        failure = error;
+        throw error;
+      } finally {
+        if (!call.watch) watch.end(failure);
+        end?.(failure, watch.answer);
+      }
+    });
   }
 
   private async tries<T>(
@@ -441,7 +515,7 @@ export class Transport {
   ): Promise<T> {
     checkRequestOptions(options);
     const { url, own } = this.address(call);
-    const body = call.body ?? (call.json === undefined ? undefined : jsonOf(call.json));
+    const body = (call.body as Blob | undefined) ?? (call.json === undefined ? undefined : jsonOf(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
     if (call.json !== undefined) headers["content-type"] = "application/json";
     if (key !== undefined) headers["idempotency-key"] = key;
@@ -456,11 +530,9 @@ export class Transport {
       if (!HEADER_NAME.test(name) || !HEADER_VALUE.test(value))
         throw new NovitoraError(`The header ${JSON.stringify(name)} has a character that no header can hold.`);
     }
-    const usual = checkTimeout(options.timeout ?? this.timeout);
-    const limit = Math.min(
-      usual + (call.hold ?? 0) * 1000 + (call.body?.size ?? 0) / SLOWEST_BYTES_PER_MS,
-      LONGEST_TIMER_MS,
-    );
+    const usual = checkTime("timeout", options.timeout ?? this.timeout);
+    const { size, length = size ?? 0 } = (call.body ?? {}) as { size?: number; length?: number };
+    const limit = Math.min(usual + (call.hold ?? 0) * 1000 + length / SLOWEST_BYTES_PER_MS, LONGEST_TIMER_MS);
     const tries = this.repeats(options) ? TRIES : 1;
     const always = call.takesKey || (call.repeat ?? "always") === "always";
     const began = performance.now();
@@ -468,7 +540,9 @@ export class Transport {
 
     for (let tried = 1, sent = call.attempt ?? 1; ; tried++, sent++) {
       if (options.signal?.aborted) throw new AbortError();
-      if (own && call.auth !== false) headers.authorization = `Bearer ${await this.key()}`;
+      if (own && call.auth !== false) headers.authorization = `Bearer ${await this.key(options.signal)}`;
+      (options as { [CLOCK]?: () => void })[CLOCK]?.();
+      if (options.signal?.aborted) throw new AbortError();
       const told = tells ? this.calls.take() : [];
       delete headers["novitora-last-call"];
       if (told.length > 0) headers["novitora-last-call"] = told.join(", ");
@@ -477,7 +551,7 @@ export class Transport {
       const clock = new AbortController();
       const timer = setTimeout(() => clock.abort(), limit);
       const opened = () => clearTimeout(timer);
-      const signal = options.signal ? AbortSignal.any([options.signal, clock.signal]) : clock.signal;
+      const signal = either(options.signal, clock.signal);
       let pause: number | undefined;
       try {
         watch.sent(call.method, own ? call.path : "", url);
@@ -560,9 +634,6 @@ export class Transport {
   }
 }
 
-const kindOf = ({ method, path }: CallSpec): Kind =>
-  method === "POST" && /^\/v1\/(tools|batches)\/[^/]+$/.test(path) ? "start" : "other";
-
 /** All of them as one. Names that differ only in upper and lower case are the same header, and the last one counts. */
 const lower = (all: (Record<string, string> | undefined)[]): Record<string, string> =>
   Object.fromEntries(
@@ -603,5 +674,5 @@ export const repeatKeyOf = ({ idempotencyKey: key }: RequestOptions): string => 
 /** The key of an upload: made from the work's own key, the field, and the file's place in it. */
 export const uploadKey = async (key: string, field: string, place: number): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([key, field, place])));
-  return `sdk-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  return `sdk-${hexOf(new Uint8Array(digest))}`;
 };

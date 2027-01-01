@@ -18,6 +18,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
   `npm run generate -- --fetch` downloads the live document and generates again.
 - `npm test` runs every test twice: as it is, and with the log on and a function that throws at each event
   (`test/everything-on.ts`). `npm run pack:check` also weighs what a web page loads: 15 KB at most.
+  What only a server needs is a hook in `src/runtime.ts` that `src/index.ts` or `src/node-main.ts` sets, so a page is
+  spared it.
 - `npm run test:live` runs `test/live/` against `NOVITORA_BASE_URL` with `NOVITORA_API_KEY`. A test key is enough.
 - **CI's `Shared scenarios`** takes the packed package through every scenario of
   [`novitora-test-server`](https://github.com/novitora/novitora-test-server), at the commit that stands in
@@ -36,6 +38,13 @@ names, rules and live tests. A change of behaviour here belongs there too.
   which goes on for five minutes or `maxWait`. What a batch sends is `patient`: a `Retry-After` counts as no try there.
 - **A batch is JSON only,** so its files are sent first, a few at a time. What is wrong with a file fails only its own job:
   never make it an exception, and an empty file goes inside the call because the API refuses it on its own.
+- **Streams:** the size of the parts of a file follows from its size alone and never changes (`partSizeOf`): a repeat with
+  the same key has to ask for the same parts. At most `HELD` bytes wait in memory, and a part stays there until the
+  store has it. The end of a stream is checked before its last part goes, so a wrong `size` never completes a file.
+- **One limit for a whole call:** `maxTotal` ends whatever the call is doing, reading from a stream too. A new place that
+  waits for something has to end with it: `Clock` in `src/transport.ts` ends the signal that everything listens to.
+- **Deleting:** `thenDelete` deletes only after the file is whole and on the disk (`fsync` of it and its folder), and only
+  what this library sent. When in doubt it deletes nothing and says so.
 - **Nothing prints the key:** it stands in a `#private` field, and no message quotes it.
 - **What comes from outside goes through `src/clean.ts`:** a text into an error with `oneLine()`, a name onto a disk with
   `safeName()`. A link from an answer goes through `Transport.link()`, and an answer is read only with `Transport.text()`,
@@ -47,7 +56,8 @@ names, rules and live tests. A change of behaviour here belongs there too.
   (`src/last-calls.ts`). Only numbers, words from its two lists and our own request id, only to `baseURL`, not from a web
   page, and nothing of the second part with `telemetry: false`. No request is ever made for it.
 - **Newer than this library:** unknown tools, fields, states and codes pass through. Never add a list of formats.
-- **Web pages:** nothing from Node.js in what `src/index.ts` loads, and no header of ours inside a page. What needs a
+- **Web pages** load `src/page.ts` (the condition `browser` in `package.json`), Workers and all others `src/index.ts`, which
+  has the same names and sets what a page does without. Nothing from Node.js in either, and no header of ours inside a page. What needs a
   disk or a socket stands in `src/node.ts` and `src/node-fetch.ts`.
 - **Webhook handlers** know no framework and nothing from Node.js. An event counts as done only when the function has
   finished; while it runs a second copy gets a 409 and never waits. A mistake of the server is a 500 with one line in its
@@ -75,13 +85,13 @@ names, rules and live tests. A change of behaviour here belongs there too.
 
 `src/client.ts` run, start, upload, download · `src/batches.ts` the same for many files · `src/wait.ts` waiting for a
 job or a batch · `src/transport.ts` requests, repeats, the key · `src/last-calls.ts` how the calls before ended ·
-`src/files.ts` what a file field takes, forms, uploads in parts · `src/download.ts` results · `src/webhooks.ts` the check
-of a call · `src/webhook-handlers.ts` what frameworks take · `src/watch.ts` where the library says what it does,
-`src/events.ts` what becomes of that, `src/web-events.ts` the line with which a web page takes it, `src/otel.ts` the same
-for OpenTelemetry ·
-`src/generated/` types and one method for each call · `test/` tests against a server that breaks on purpose ·
-`test/live/` the list every language runs · `test/frameworks/` a program for each framework · `scripts/release/` the
-number, the build and the parts of a release, with their tests.
+`src/files.ts` what a file field takes, forms, uploads in parts · `src/streams.ts` files that are still on their way,
+`src/send-stream.ts` how one goes out · `src/download.ts` results · `src/then-delete.ts` what goes after a save ·
+`src/checksum.ts` SHA-256 and the headers for it · `src/webhooks.ts` the check of a call · `src/webhook-handlers.ts` what frameworks take · `src/watch.ts` where the
+library says what it does, `src/events.ts` what becomes of that, `src/web-events.ts` the line with which a web page
+takes it, `src/otel.ts` the same for OpenTelemetry · `src/generated/` types and one method for each call · `test/` tests
+against a server that breaks on purpose · `test/live/` the list every language runs · `test/frameworks/` a program for
+each framework · `scripts/release/` the number, the build and the parts of a release, with their tests.
 
 ## Ownership, Licence Boundary, and Attribution
 

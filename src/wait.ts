@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import type { Batch } from "./batches.js";
 import type { Job } from "./client.js";
 import { APIConnectionError, APIError, APITimeoutError, NovitoraError, retryAfterSeconds } from "./errors.js";
+import { about } from "./then-delete.js";
 import {
   checkRequestOptions,
   LONGEST_PAUSE_SECONDS,
@@ -26,6 +26,22 @@ export interface WaitOptions<Thing = Job> extends RequestOptions {
   onUpdate?: ((thing: Thing) => void) | undefined;
 }
 
+/** What `run()` and `wait()` take. */
+export interface RunOptions extends WaitOptions {
+  /**
+   * Makes a warning an error: `true` for every one, or a list of codes, such as `["signature_broken", "font_replaced"]`.
+   * You get a `JobWarningError` with the job on it. The job is done and paid, and its result can still be fetched.
+   */
+  failOnWarnings?: boolean | readonly string[] | undefined;
+}
+
+/** Refuses what cannot be meant, before anything is sent. */
+export const checkWarnings = (chosen: RunOptions["failOnWarnings"]): void => {
+  if (chosen === undefined || typeof chosen === "boolean") return;
+  if (!Array.isArray(chosen) || !chosen.every((code) => typeof code === "string"))
+    throw new NovitoraError('failOnWarnings is true, or a list of codes such as ["font_replaced"].');
+};
+
 /** Seconds the API holds an answer. Many proxies hang up after 30. */
 export const HOLD_SECONDS = 25;
 /** A waiting read may take this much longer than it was asked to wait. */
@@ -44,45 +60,31 @@ interface Running {
   id: string;
   status: string;
 }
-interface Kind<T> {
-  /** Where it is read: `/v1/jobs/{id}`. */
-  kind: "jobs" | "batches";
-  /** Puts it on an error, so that whoever catches that can wait on. */
-  note: (error: NovitoraError, thing: T) => void;
-}
-export const JOB: Kind<Job> = {
-  kind: "jobs",
-  note: (error, job) => {
-    error.job ??= job as NonNullable<NovitoraError["job"]>;
-  },
-};
-export const BATCH: Kind<Batch> = {
-  kind: "batches",
-  note: (error, batch) => {
-    error.batch ??= batch;
-  },
-};
+/** Where it is read: `/v1/jobs/{id}`. */
+type Kind = "jobs" | "batches";
 
 /** Waits until it has ended, or until the caller's time is over, and gives it as it is then. */
 export const waitFor = <T extends Running>(
   client: Transport,
-  kind: Kind<T>,
+  kind: Kind,
   first: T | undefined,
   options: WaitOptions<T>,
   until: number,
+  end: number,
   id = first?.id,
 ): Promise<T> => {
-  const work = () => askUntil(client, kind, first, options, until, id);
+  const work = () => askUntil(client, kind, first, options, until, end, id);
   // Nothing to ask: no call.
-  return first && (hasEnded(first) || until <= now()) ? work() : client.calls.follow("wait", work);
+  return first && (hasEnded(first) || until <= now()) ? work() : client.calls.follow("wait", work, options.signal);
 };
 
 const askUntil = async <T extends Running>(
   client: Transport,
-  { kind, note }: Kind<T>,
+  kind: Kind,
   first: T | undefined,
   options: WaitOptions<T>,
   until: number,
+  end: number,
   id: string | undefined,
 ): Promise<T> => {
   const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
@@ -100,7 +102,7 @@ const askUntil = async <T extends Running>(
       const left = until - asked;
       if (thing && left < 1) return thing; // a timer can ring a bit early
       // A second less than what is left, so that the answer is here before the time is over.
-      const hold = holds ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1000) - 1)) : 0;
+      const hold = holds ? Math.max(0, Math.min(HOLD_SECONDS, secondsLeft(Math.min(until, end)) - 1)) : 0;
       const limit = Math.min(hold * 1000 + GRACE_MS, left);
       let pause = 0;
       watch ??= new Watch(plain);
@@ -160,8 +162,7 @@ const askUntil = async <T extends Running>(
     }
   } catch (error) {
     failure = error;
-    if (error instanceof NovitoraError) note(error, thing ?? ({ id } as T)); // not read yet, but it is there and paid
-    throw error;
+    throw about(thing ?? { id: id as string }, error); // perhaps not read yet, but it is there and paid
   } finally {
     watch?.end(failure); // also when the caller's time was over
   }

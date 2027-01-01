@@ -283,11 +283,13 @@ it("several runs of a client share the four places, and a small upload need not 
     json(response, 200, { id: "file_1", upload: { method: "PUT", headers: {}, parts, expires_at: "" } });
   });
   const send = (name: string) => novitora.files.upload(new File([new Uint8Array(21 * MB)], name));
-  const big = send("big");
+  // Four big files, so that this run has more to send than there are places, whatever one file takes of them.
+  const files = Array.from({ length: 4 }, () => new File([new Uint8Array(21 * MB)], "big"));
+  const big = novitora.start("merge-pdf", { files });
   await vi.waitFor(() => expect(most).toBe(4), 20_000);
   await Promise.all([send("small"), send("small"), send("small")]);
   const before = seen.filter((one) => one.path.startsWith("/big/")).length;
-  expect(before).toBeLessThan(20);
+  expect(before).toBeLessThan(18); // 22 without a limit of its own for each run
   await big;
   expect(most).toBe(4);
 });
@@ -724,6 +726,17 @@ it("an answer without a body is not saved as an empty result", async () => {
   const several = job("succeeded", { output_count: 2 }) as never;
   await expect(save(novitora.download(several), `${folder}/`)).rejects.toThrow("not the result");
   expect(await readdir(folder)).toEqual([]);
+});
+
+it("an answer that is not the result is closed, also for a program that reads the bytes itself", async () => {
+  let last: ServerResponse | undefined;
+  const { novitora, url } = await setup((_request, response) => {
+    last = response;
+    response.writeHead(200, { "content-type": "text/html" }).write("<html>and it never ends");
+  });
+  const several = job("succeeded", { output_count: 2, download_url: `${url}/d/a.zip` }) as never;
+  await expect(novitora.download(several)).rejects.toThrow("web page");
+  await vi.waitFor(() => expect(last?.closed).toBe(true), 5_000);
 });
 
 it.each([1, 2])("a web page is not saved as a ZIP, as answer %i", async (place) => {

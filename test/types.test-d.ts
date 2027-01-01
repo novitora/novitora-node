@@ -10,7 +10,7 @@ import {
   NovitoraError,
   verifyWebhook,
 } from "../src/index.js";
-import { Novitora as Client, fromPath } from "../src/node.js";
+import { Novitora as Client, fromPath, save } from "../src/node.js";
 
 export const check = async (novitora: Novitora, file: FileInput, name: string): Promise<void> => {
   const job = await novitora.run("convert", { file, to: "a-format-of-2028" });
@@ -47,12 +47,13 @@ export const check = async (novitora: Novitora, file: FileInput, name: string): 
   await novitora.account.get().catch((error: unknown) => error instanceof NovitoraError && error.code === "ENOENT");
   // What the environment or a caller holds may be missing. The library takes that as left out, or says so itself.
   const { MY_KEY, NOVITORA_WEBHOOK_SECRET } = process.env;
-  const maybe: { maxWait?: number; name?: string } = {};
+  const maybe: { maxWait?: number; name?: string; isStrict?: boolean } = {};
   await new Client({ apiKey: MY_KEY, baseURL: undefined, fetch: undefined }).run(
     "convert",
     { file },
-    { maxWait: maybe.maxWait },
+    { maxWait: maybe.maxWait, maxTotal: maybe.maxWait, failOnWarnings: maybe.isStrict },
   );
+  await save(novitora.download(job), "a.pdf", { thenDelete: maybe.isStrict, maxTotal: maybe.maxWait });
   await novitora.start("convert", { file: fromPath("a.docx", { name: maybe.name }) }, { idempotencyKey: maybe.name });
   await verifyWebhook("", {}, { secret: NOVITORA_WEBHOOK_SECRET, publicKeys: undefined, now: undefined });
   const event = await verifyWebhook<Batch>("", {}, { secret: "whsec_" });

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Novitora } from "../src/node.js";
+import { AbortError, APITimeoutError, fromStream, Novitora, save } from "../src/node.js";
 import { type Answer, failure, job, json, serve } from "./server.js";
 
 const KEY = "nvt_live_eu_secret";
@@ -96,6 +99,62 @@ describe("a request says how the calls before it ended", () => {
     for (const one of all) expect(one).toMatch(SHAPE);
     expect(storage.seen).toHaveLength(1);
     expect(Object.keys(storage.seen[0]?.headers ?? {}).filter((name) => /novitora/.test(name))).toEqual([]);
+  });
+
+  it("tells a stream of many parts as one upload", async () => {
+    const storage = await serveIt((_request, response) => response.writeHead(200).end());
+    const size = 20 * 1024 * 1024 + 1;
+    const { novitora, seen, told } = await setup((request, response) => {
+      if (request.path === "/v1/account") return account(response);
+      const parts = [0, 1, 2].map((n) => {
+        const offset = n * 8 * 1024 * 1024;
+        return { number: n + 1, url: storage.url, offset, size: Math.min(8 * 1024 * 1024, size - offset) };
+      });
+      const upload = request.method === "POST" ? { parts, headers: {} } : null;
+      return json(response, 200, { id: "file_1", status: "ready", upload });
+    });
+    await novitora.files.upload(fromStream(new Blob([new Uint8Array(size)]).stream(), { name: "a.mov", size }));
+    await novitora.account.get();
+    expect(storage.seen).toHaveLength(3);
+    expect(seen).toHaveLength(3);
+    expect(told().filter(Boolean)).toEqual(["upload;end=ok;ms=_"]);
+  });
+
+  it("tells a call whose `maxTotal` was over as late, and one that the caller stopped as stopped", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "novitora-"));
+    const files = await serveIt((request, response) => {
+      if (request.path === "/begins") response.writeHead(200).write("the beginning");
+    });
+    const { novitora, told } = await setup((request, response) => {
+      if (request.path === "/v1/account") return account(response);
+      if (request.path.startsWith("/v1/jobs/")) return; // no answer
+      if (request.path === "/v1/tools/convert") return;
+      json(response, 404, failure("not_found"));
+    });
+    const file = { id: "file_1", name: "a.pdf", size: 50, url: `${files.url}/begins` };
+    const silent = { ...file, url: `${files.url}/silent` };
+    const time = { maxTotal: 150 };
+    const late = [
+      () => novitora.start("convert", { file: "file_1", to: "pdf" }, time),
+      () => novitora.wait("job_1", time),
+      () => novitora.download(file as never, time).then((one) => one.bytes()),
+      () => save(novitora.download(file as never), `${folder}/`, time),
+      () => save(novitora.download(silent as never), `${folder}/`, time),
+    ];
+    for (const call of late) await expect(call()).rejects.toBeInstanceOf(APITimeoutError);
+    await novitora.account.get();
+    const stop = () => ({ signal: AbortSignal.timeout(150) });
+    await expect(novitora.wait("job_1", { ...stop(), maxTotal: 60_000 })).rejects.toBeInstanceOf(AbortError);
+    await expect(save(novitora.download(file as never), `${folder}/`, stop())).rejects.toBeInstanceOf(AbortError);
+    await novitora.account.get();
+    expect(told().join(", ").split(", ").filter(Boolean)).toEqual([
+      "start;end=late;ms=_",
+      "wait;end=late;ms=_",
+      ...Array(3).fill("download;end=late;ms=_"),
+      "wait;end=stopped;ms=_",
+      "download;end=stopped;ms=_",
+    ]);
+    await rm(folder, { recursive: true });
   });
 
   it("tells a result that came damaged, and a download that its reader stopped", async () => {

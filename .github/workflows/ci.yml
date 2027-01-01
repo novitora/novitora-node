@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: novitora/novitora-test-server
-          ref: fd6019366bb11eda896957099a4b1470bc647b79
+          ref: 4f424490f512a811e9973e21e84537f0cb38b37e
           path: out/test-server
           persist-credentials: false
       - name: The package that a customer would get goes through every scenario
