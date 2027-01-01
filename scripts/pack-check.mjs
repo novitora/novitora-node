@@ -38,9 +38,20 @@ const withPackagesOfOthers = async (project) => {
     page,
     'import { Novitora } from "@novitora/sdk"; globalThis.novitora = new Novitora({ apiKey: "x" });\n',
   );
-  const bundle = await rolldown({ input: page, platform: "browser" });
-  const { output } = await bundle.generate({ minify: true });
-  await bundle.close();
+  /** With the conditions that a place to run in looks for, as its bundler gives them. */
+  const packed = async (platform, ...conditionNames) => {
+    const bundle = await rolldown({ input: page, platform, resolve: { conditionNames } });
+    const { output } = await bundle.generate({ minify: true });
+    await bundle.close();
+    return output;
+  };
+  const output = await packed("browser", "browser", "import");
+  // A Worker's bundler looks for `browser` too, and a Worker tells how its calls ended.
+  const tells = ([{ code }]) => code.includes(";end=");
+  if (tells(output)) fail("a page loads what only others need");
+  for (const place of ["workerd", "worker", "edge-light"])
+    if (!tells(await packed("browser", place, "browser", "import"))) fail(`${place} gets what is made for web pages`);
+  if (!tells(await packed("neutral", "import"))) fail("whoever names no place gets what is made for web pages");
   if (output.length !== 1) fail(`a page loads ${output.length} files instead of one`);
   // A bundler that makes one plain script, such as Rollup with `iife`, refuses a part that is fetched later.
   if (/\bimport\(/.test(output[0].code)) fail("a page would fetch a part of the library later");
@@ -66,7 +77,7 @@ try {
     "dist/cjs/index.js",
     "dist/cjs/index.d.ts",
     "dist/cjs/package.json",
-    ...["node", "node-main", "web-events", "otel", "webhook-handlers"].flatMap((name) =>
+    ...["page", "node", "node-main", "web-events", "otel", "webhook-handlers"].flatMap((name) =>
       ["esm", "cjs"].flatMap((kind) => [`dist/${kind}/${name}.js`, `dist/${kind}/${name}.d.ts`]),
     ),
   ];

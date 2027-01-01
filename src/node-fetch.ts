@@ -68,6 +68,20 @@ const useSystemCertificates = (): boolean => {
   return withSystem;
 };
 
+/** A part of a stream is bytes, not a Blob: see `sendable()` in `transport.ts`. */
+const isBytes = (body: unknown): body is Uint8Array => body instanceof Uint8Array;
+
+/** Piece by piece, because an encrypted connection makes a copy of all that it is given at once. */
+function* slices(bytes: Uint8Array): Generator<Uint8Array> {
+  for (let at = 0; at < bytes.length; at += SLICE) yield bytes.subarray(at, at + SLICE);
+}
+const SLICE = 64 * 1024;
+
+const sizeOf = (body: string | Blob | undefined): number | undefined => {
+  if (body === undefined || typeof body !== "string") return isBytes(body) ? body.length : body?.size;
+  return Buffer.byteLength(body);
+};
+
 /** `zstd` only since Node.js 22.15. */
 const UNPACK = new Map<string, (() => Duplex) | undefined>([
   ["gzip", zlib.createGunzip],
@@ -94,7 +108,7 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
     else plainAgent ??= watched(new http.Agent(usual as http.AgentOptions));
     const agent = (secure ? secureAgent : plainAgent) as http.Agent;
     closeQuiet(agent, QUIET_MS);
-    const size = body === undefined ? undefined : typeof body === "string" ? Buffer.byteLength(body) : body.size;
+    const size = sizeOf(body);
     const request = (secure ? https : http).request(url, {
       method,
       agent,
@@ -135,7 +149,9 @@ const once: FetchLike = (url, { method, headers, body, signal }) =>
     });
     if (body === undefined || typeof body === "string") request.end(body);
     else {
-      const source = Readable.fromWeb(body.stream() as unknown as NodeReadableStream);
+      const source = isBytes(body)
+        ? Readable.from(slices(body), { objectMode: false })
+        : Readable.fromWeb(body.stream() as unknown as NodeReadableStream);
       source.on("error", (error) => request.destroy(error));
       request.on("close", () => source.destroy());
       source.pipe(request);

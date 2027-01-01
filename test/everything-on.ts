@@ -18,9 +18,11 @@ const hand = openTelemetry();
 const tellAndThrow = (event: NovitoraEvent): never => {
   hand(event);
   said.push(JSON.stringify(event));
-  // The one warning about this is not what a test looks at. It comes a few microtasks later.
+  // The one warning about this is not what a test looks at. It comes a few microtasks later, and others can come by then.
   const { warn } = console;
-  console.warn = () => {};
+  console.warn = (...words: unknown[]) => {
+    if (!String(words[0]).includes("onEvent")) warn(...words);
+  };
   Promise.resolve()
     .then(() => {})
     .then(() => {})

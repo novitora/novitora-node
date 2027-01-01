@@ -7,6 +7,7 @@
     "download",
     "save",
     "fromPath",
+    "fromStream",
     "files.upload",
     "fonts.add",
     "batches.run",
@@ -18,7 +19,18 @@
     "errorReport",
     "openTelemetry"
   ],
-  "options": ["idempotencyKey", "maxWait", "signal", "timeout", "retries", "headers", "onUpdate"],
+  "options": [
+    "idempotencyKey",
+    "maxWait",
+    "maxTotal",
+    "failOnWarnings",
+    "thenDelete",
+    "signal",
+    "timeout",
+    "retries",
+    "headers",
+    "onUpdate"
+  ],
   "events": ["onEvent", "run", "call", "retry", "progress", "job"],
   "calls": {
     "listTools": "tools.list",

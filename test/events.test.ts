@@ -2,13 +2,16 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { inspect } from "node:util";
 import { type Context, context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openEvents } from "../src/events.js";
-import { type CallEvent, errorReport, Novitora, type NovitoraEvent, VERSION } from "../src/node.js";
+import { type CallEvent, errorReport, fromStream, Novitora, type NovitoraEvent, save, VERSION } from "../src/node.js";
 import { openTelemetry } from "../src/otel.js";
 import { type Answer, batch, etagOf, failure, job, json, serve } from "./server.js";
 
@@ -386,12 +389,13 @@ it("OpenTelemetry gets one tree for a run, with the names for HTTP", async () =>
     expect(lines.slice(0, 2)).toEqual(["order", "  novitora convert"]);
     expect(lines).toHaveLength(spans.length);
     const start = lines.indexOf("    novitora POST /v1/tools/convert");
-    expect(lines.slice(start, start + 4)).toEqual([
+    expect(lines.slice(start, start + 3)).toEqual([
       "    novitora POST /v1/tools/convert",
       "      POST /v1/tools/convert",
       "      POST /v1/tools/convert",
-      "    novitora GET /v1/jobs/{id}",
     ]);
+    // Not in which place: two calls can begin in the same millisecond.
+    expect(lines).toContain("    novitora GET /v1/jobs/{id}");
     expect(lines.filter((line) => /^ {4}\S.*\{upload\}/.test(line))).toHaveLength(2);
     const [lost, again] = spans.filter(({ name }) => name === "POST /v1/tools/convert");
     expect(lost).toMatchObject({ kind: SpanKind.CLIENT, status: { code: SpanStatusCode.ERROR } });
@@ -409,5 +413,136 @@ it("OpenTelemetry gets one tree for a run, with the names for HTTP", async () =>
     expect(told).not.toMatch(SECRETS);
   } finally {
     context.disable();
+  }
+});
+
+/** The clock of a test runs a hundred times as fast, so this is over at once. */
+const SOON = 5000;
+const lastOf = (events: NovitoraEvent[], type: string) => events.filter((event) => event.type === type).at(-1);
+
+it("what `maxTotal` ended is told as a time that ran out, and only what the caller stopped as stopped", async () => {
+  const { novitora, events } = await setup(({ method }, response) => {
+    if (method === "POST") json(response, 201, job("running")); // and the reads of the job never end
+  });
+  const input = { file: "file_1", to: "pdf" };
+  const late = await novitora.run("convert", input, { maxTotal: SOON }).catch((e) => e);
+  expect(late.name).toBe("APITimeoutError");
+  expect(lastOf(events, "call")).toMatchObject({ call: "GET /v1/jobs/{id}", error: "APITimeoutError" });
+  expect(events.at(-1)).toMatchObject({ type: "run", state: "failed", error: "APITimeoutError", job_id: "job_1" });
+  expect(errorReport(late)).toMatchObject({ call: "GET /v1/jobs/{id}", attempts: 1, job_id: "job_1" });
+
+  const signal = AbortSignal.timeout(100);
+  await novitora.run("convert", input, { signal, maxTotal: 9000 * 100 }).catch(() => {});
+  expect(lastOf(events, "call")).toMatchObject({ error: "AbortError" });
+  expect(events.at(-1)).toMatchObject({ type: "run", state: "stopped", error: "AbortError" });
+});
+
+it("a warning that is an error is told with the job, which has succeeded", async () => {
+  const warnings = [{ code: "font_replaced", message: "about it" }];
+  const { novitora, events } = await setup((_, response) => json(response, 201, job("succeeded", { warnings })));
+  await novitora.run("convert", { file: "file_1", to: "pdf" }, { failOnWarnings: true }).catch(() => {});
+  expect(events.at(-1)).toMatchObject({ state: "succeeded", error: "JobWarningError", job_id: "job_1" });
+});
+
+it("a stream tells its progress as a file does, from where an earlier try has stopped", async () => {
+  const size = 24 * MB;
+  const { novitora, events } = await setup(({ method, path, headers }, response) => {
+    const part = (n: number) => ({
+      number: n + 1,
+      url: `http://${headers.host}/put/${n}?token=secret`,
+      offset: n * 8 * MB,
+      size: 8 * MB,
+      received: n === 0,
+    });
+    if (path === "/v1/files/start-upload")
+      return json(response, 201, { id: "file_1", upload: { headers: {}, parts: [0, 1, 2].map(part) } });
+    if (method === "PUT") return response.writeHead(200).end();
+    return json(response, method === "POST" ? 201 : 200, method === "POST" ? job("succeeded") : { id: "file_1" });
+  });
+  const bytes = async function* () {
+    for (let at = 0; at < size; at += MB) yield new Uint8Array(MB);
+  };
+  await novitora.run("convert", { file: fromStream(bytes(), { name: "secret-plan.mov", size }), to: "mp4" });
+  const told = events.filter((event) => event.type === "progress");
+  expect(told.map(({ bytes }) => bytes / MB)).toEqual([8, 16, 24]);
+  expect(told[0]).toMatchObject({ what: "upload", of: size, file_id: "file_1" });
+  expect(new Set(events.map(({ run }) => run)).size).toBe(1);
+  expect(JSON.stringify(events)).not.toMatch(SECRETS);
+});
+
+it("a download that a time limit ended is told once, and what `thenDelete` asks for has one number", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "novitora-"));
+  let hangs = true;
+  const file = { id: "file_2", name: "a.mp4", label: null, size: 3000 };
+  const { novitora, events } = await setup(({ method, path }, response) => {
+    if (method === "DELETE") return response.writeHead(204).end();
+    if (path.includes("/outputs")) return json(response, 200, { data: [file], next_cursor: null });
+    response.writeHead(200, { "content-type": "video/mp4", "content-length": "3000" });
+    return hangs ? response.write(RESULT.subarray(0, 1000)) : response.end(RESULT);
+  });
+  try {
+    // It says of more files than it shows, so what it has is asked for before it is deleted.
+    const source = job("succeeded", { id: "job_9", outputs: [file], output_count: 2, input_count: 0 }) as never;
+    for (const begin of [
+      () => save(novitora.download(source, { maxTotal: SOON }), `${folder}/`),
+      () => save(novitora.download(source), `${folder}/`, { maxTotal: SOON }),
+    ]) {
+      events.length = 0;
+      const late = await begin().catch((e) => e);
+      expect(late.name).toBe("APITimeoutError");
+      const calls = events.filter((event) => event.type === "call");
+      expect(calls).toMatchObject([{ call: "GET /v1/jobs/{id}/content", error: "APITimeoutError" }]);
+    }
+
+    hangs = false;
+    events.length = 0;
+    await save(novitora.download(source), `${folder}/`, { thenDelete: true });
+    const calls = events.filter((event) => event.type === "call");
+    expect(calls).toMatchObject([
+      { call: "GET /v1/jobs/{id}/content", status: 200 },
+      { call: "GET /v1/jobs/{id}/outputs" },
+      { call: "DELETE /v1/jobs/{id}", run: calls[1]?.run },
+    ]);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+it("a request that `maxTotal` did not let out is not told, also when the program was busy meanwhile", async () => {
+  vi.unstubAllGlobals(); // a real clock, because nothing but the clock says here that the time is over
+  const { novitora, events, seen } = await setup((_, response) => json(response, 201, job("running")));
+  const onUpdate = () => {
+    for (const until = performance.now() + 300; performance.now() < until; );
+  };
+  const input = { file: "file_1", to: "pdf" };
+  const late = await novitora.run("convert", input, { maxTotal: 250, onUpdate }).catch((e) => e);
+  expect(late.name).toBe("APITimeoutError");
+  expect(seen.map(({ method }) => method)).toEqual(["POST"]);
+  const calls = events.filter((event) => event.type === "call");
+  expect(calls.map(({ call }) => call)).toEqual(["POST /v1/tools/convert"]);
+  expect(events.at(-1)).toMatchObject({ type: "run", error: "APITimeoutError", job_id: "job_1" });
+  expect(errorReport(late).call).toBeUndefined();
+});
+
+it("the report names the request that `maxTotal` ended, wherever the limit was given", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "novitora-"));
+  const { novitora, url } = await setup(({ path }, response) => {
+    if (!path.startsWith("/half")) return; // no answer at all
+    response.writeHead(200, { "content-type": "video/mp4", "content-length": "3000" }).write(RESULT.subarray(0, 1000));
+  });
+  const link = (path: string) => ({ id: "file_1", url: `${url}/${path}?token=secret`, size: 3000 }) as never;
+  const maxTotal = SOON;
+  try {
+    for (const [call, begin] of [
+      ["POST /v1/files", () => novitora.files.upload(new Blob(["small"]), { maxTotal })],
+      ["GET {result}", () => save(novitora.download(link("none"), { maxTotal }), join(folder, "r"))],
+      ["GET {result}", () => save(novitora.download(link("none")), join(folder, "r"), { maxTotal })],
+      ["GET {result}", () => save(novitora.download(link("half")), join(folder, "r"), { maxTotal })],
+    ] as const) {
+      const late = await begin().catch((e: unknown) => e);
+      expect(errorReport(late)).toMatchObject({ error: "APITimeoutError", call, attempts: 1 });
+    }
+  } finally {
+    await rm(folder, { recursive: true });
   }
 });

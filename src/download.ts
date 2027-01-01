@@ -6,11 +6,21 @@ import { safeName } from "./clean.js";
 import { AbortError, APIConnectionError, APIError, NovitoraError } from "./errors.js";
 import type { components } from "./generated/openapi.js";
 import { type Ending, endsAs } from "./last-calls.js";
-import { type CallSpec, pauseBefore, type RequestOptions, segment, sleep, TRIES, type Transport } from "./transport.js";
+import { about, type Origin, setOrigin } from "./then-delete.js";
+import {
+  type CallSpec,
+  type Clock,
+  clockOf,
+  either,
+  orStopped,
+  pauseBefore,
+  type RequestOptions,
+  segment,
+  sleep,
+  TRIES,
+  type Transport,
+} from "./transport.js";
 import { Watch, workOf } from "./watch.js";
-
-/** Errors that allow `save()` and whole-body readers to discard partial bytes and restart from byte 0. */
-const restartable = new WeakSet<object>();
 
 /** Internal hook so `save()` and whole-body readers can restart a damaged download from byte 0. */
 export const MANAGE = Symbol.for("novitora.download.manage");
@@ -18,7 +28,8 @@ export const MANAGE = Symbol.for("novitora.download.manage");
 export interface DownloadManager {
   claim(): void;
   retry(error: unknown): Promise<Download | undefined>;
-  finish(error: unknown): unknown;
+  /** The error for the caller, when there is no other try. `reason` is why it was stopped, when it was. */
+  finish(error: unknown, reason?: unknown): unknown;
 }
 
 export type ManagedDownload = Download & { [MANAGE]?: DownloadManager };
@@ -83,7 +94,7 @@ const readWhole = async <T>(first: Download, read: (current: Download) => Promis
   }
 };
 
-/** A result on its way to you. Read it once: as a stream, as bytes or as text. */
+/** A result on its way to you. Read it once: as a stream, in a `for await`, as bytes or as text. */
 export class Download {
   constructor(
     /** A plain file name, safe to save as it is. */
@@ -96,6 +107,20 @@ export class Download {
     /** True for a ZIP with all files of a job that has several, or with all results of a batch. */
     readonly isZip: boolean = false,
   ) {}
+
+  /** The bytes piece by piece: `for await (const bytes of result)`. For what takes an async iterable, such as Node's `pipeline`. */
+  async *[Symbol.asyncIterator](): AsyncGenerator<Uint8Array, void, undefined> {
+    const reader = this.stream.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
 
   async blob(): Promise<Blob> {
     return readWhole(this, (current) =>
@@ -119,30 +144,26 @@ interface Place {
 }
 
 /** Where the bytes are: the link, or the API itself when there is none. */
-const placeOf = async (
-  client: Transport,
-  source: DownloadSource,
-  options: RequestOptions,
-  origin: Origin,
-): Promise<Place> => {
+const placeOf = async (origin: Origin, source: DownloadSource, options: RequestOptions): Promise<Place> => {
+  const { client } = origin;
   if (typeof source !== "string" && typeof source?.id !== "string")
     throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
   const id = typeof source === "string" ? source : source.id;
   const kind = id.startsWith("job_") ? "jobs" : id.startsWith("batch_") ? "batches" : "files";
+  const path = `/v1/${kind}/${segment(id)}`;
   // An error can name a job of which only the id is known.
   const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
   const thing: Exclude<DownloadSource, string> = isRead
     ? source
-    : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}`, isStep: true }, options);
+    : await client.json({ method: "GET", path, isStep: true }, options);
 
   origin.thing = thing;
+  const callOf = (link: string | null | undefined): CallSpec =>
+    link ? { method: "GET", path: client.link(link), auth: false } : { method: "GET", path: `${path}/content` };
   if ("counts" in thing) {
     const batch = thing as Schemas["Batch"];
     // Without a link the API says why: the batch has not ended, or it has no ZIP.
-    const call: CallSpec = batch.download_url
-      ? { method: "GET", path: client.link(batch.download_url), auth: false }
-      : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
-    return { call, file: undefined };
+    return { call: callOf(batch.download_url), file: undefined };
   }
   const isJob = "outputs" in thing;
   if (isJob) {
@@ -151,63 +172,56 @@ const placeOf = async (
       throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
     }
     const results = job.outputs.filter((file) => file.label === null);
-    const call: CallSpec = job.download_url
-      ? { method: "GET", path: client.link(job.download_url), auth: false }
-      : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
-    return { call, file: results.length === 1 ? results[0] : undefined };
+    return { call: callOf(job.download_url), file: results.length === 1 ? results[0] : undefined };
   }
   const file = thing as Schemas["FileObject"];
-  const call: CallSpec = file.url
-    ? { method: "GET", path: client.link(file.url), auth: false }
-    : { method: "GET", path: `/v1/files/${segment(file.id)}/content` };
-  return { call, file };
+  return { call: callOf(file.url), file };
 };
 
 /** A network can answer with a page of its own, to sign in or to say no. Saved as `report.pdf` it would pass for the result. */
 const notTheResult = (why: string): NovitoraError => new NovitoraError(`This is not the result: ${why}.`);
 
-/** What is being downloaded. Until it was read, only its id is known, and that is enough to wait for it. */
-interface Origin {
-  thing: { id: string };
-  /** Of the download itself, once it is known where the bytes are. */
-  watch?: Watch;
-}
-/**
- * Names the job or the batch on an error, so whoever catches it goes on with that and does not pay for it again. It has
- * the link to the result, which opens without a key: so a log of the error does not show it. And the download is over.
- */
-const about = ({ thing, watch }: Origin, error: unknown): unknown => {
-  watch?.end(error);
-  const kind = /^(job|batch)_/.exec(thing?.id)?.[1] as "job" | "batch" | undefined;
-  if (kind && error instanceof NovitoraError && !error[kind])
-    Object.defineProperty(error, kind, { value: thing, enumerable: false });
-  return error;
+export const download = (client: Transport, source: DownloadSource, given: RequestOptions): Promise<Download> => {
+  const stop = new AbortController();
+  const signal = either(given.signal, stop.signal);
+  const thing = typeof source === "string" ? { id: source } : source;
+  const origin: Origin = { client, thing, size: null, stop: (reason) => stop.abort(reason) };
+  const begin = async (): Promise<Download> => {
+    let options: RequestOptions = { ...given, signal };
+    // A download ends with the last of its bytes, not with the first.
+    const clock = given.maxTotal === undefined ? undefined : clockOf(given.maxTotal, options);
+    options = clock?.options ?? options;
+    const end = client.calls.begin("download", options.signal);
+    try {
+      return await open(source, client.asOne(options), clock, origin, end);
+    } catch (error) {
+      end(error);
+      throw over(origin, clock, error);
+    }
+  };
+  const coming = begin();
+  setOrigin(coming, origin);
+  return coming;
 };
 
-/** A download ends with the last of its bytes, not with the first. */
-export const download = async (
-  client: Transport,
-  source: DownloadSource,
-  options: RequestOptions,
-): Promise<Download> => {
-  const origin: Origin = { thing: typeof source === "string" ? { id: source } : source };
-  const end = client.calls.begin("download");
-  try {
-    return await begin(client, source, options, origin, end);
-  } catch (error) {
-    end(error);
-    throw about(origin, error);
-  }
+/** The error for the caller, when a download is over. */
+const over = (origin: Origin, clock: Clock | undefined, error: unknown): unknown => {
+  clock?.stop();
+  about(origin.thing, error);
+  const told = clock ? clock.why(error) : error;
+  origin.watch?.end(told);
+  return told;
 };
 
-const begin = async (
-  client: Transport,
+const open = async (
   source: DownloadSource,
   options: RequestOptions,
+  clock: Clock | undefined,
   origin: Origin,
   end: Ending,
 ): Promise<Download> => {
-  const { call, file } = await placeOf(client, source, options, origin);
+  const { client } = origin;
+  const { call, file } = await placeOf(origin, source, options);
   const watch = new Watch(options);
   origin.watch = watch;
   // Packed bytes would have other places than those a broken download asks for again.
@@ -215,24 +229,25 @@ const begin = async (
   const maxFull = client.repeats(options) ? TRIES : 1;
   let fullTries = 1;
   let managed = false;
+  /** The error of a checksum that did not fit. After it `save()` and whole-body readers can begin again at byte 0. */
+  let damage: unknown;
+  const canRestart = (error: unknown) => error === damage && fullTries < maxFull;
 
   const manager: DownloadManager = {
     claim() {
       managed = true;
     },
     async retry(error: unknown): Promise<Download | undefined> {
-      if (typeof error !== "object" || error === null || !restartable.has(error) || fullTries >= maxFull) {
-        return undefined;
-      }
+      if (!canRestart(error)) return undefined;
       const pause = pauseBefore(fullTries) as number;
       watch.again(error, pause);
       await sleep(pause, options.signal);
       fullTries++;
       return openAttempt();
     },
-    finish(error: unknown): unknown {
-      end(error);
-      return about(origin, error);
+    finish(error: unknown, reason?: unknown): unknown {
+      end(error, undefined, reason);
+      return over(origin, clock, error);
     },
   };
 
@@ -250,17 +265,18 @@ const begin = async (
     let isZip = false;
     const last: Uint8Array[] = []; // pieces of a ZIP, whose end says whether it is whole
     let kept = 0;
-    const hasEnd = () => isZip;
 
     const ask = (from: number, mark: string | null, own = options, attempt = fullTries) =>
       client.send(
-        from === 0
-          ? { ...plain, attempt }
-          : {
-              ...plain,
-              attempt,
-              headers: { ...plain.headers, range: `bytes=${from}-`, ...(mark ? { "if-range": mark } : {}) },
-            },
+        {
+          ...plain,
+          attempt,
+          headers: {
+            ...plain.headers,
+            ...(from > 0 ? { range: `bytes=${from}-` } : {}),
+            ...(mark ? { "if-range": mark } : {}),
+          },
+        },
         own,
         async (response, opened, before) => {
           opened();
@@ -275,8 +291,7 @@ const begin = async (
       const tag = headers.get("etag");
       const headerSha = reprDigest(headers.get("repr-digest"));
       if (received > 0) {
-        if (tag !== strong) throw new NovitoraError("The file changed while it was being downloaded.");
-        if (expectedSha !== null && headerSha !== null && headerSha !== expectedSha)
+        if (tag !== strong || (expectedSha !== null && headerSha !== null && headerSha !== expectedSha))
           throw new NovitoraError("The file changed while it was being downloaded.");
         skip = status === 206 ? 0 : received;
       } else if (headerSha !== null) {
@@ -353,20 +368,20 @@ const begin = async (
             timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
           });
           const part = reader
-            ? await Promise.race([reader.read(), silence])
+            ? await Promise.race([orStopped(reader.read(), options.signal), silence])
             : { done: true as const, value: undefined };
           if (part.done) {
             const missing = Math.max(skip, (size ?? 0) - received);
             if (missing > 0) throw new Error(`${missing} bytes are missing`);
-            if (hasEnd() && !isWholeZip(new Uint8Array(await new Blob(last as BlobPart[]).arrayBuffer()), received)) {
+            if (isZip && !isWholeZip(new Uint8Array(await new Blob(last as BlobPart[]).arrayBuffer()), received)) {
               size = null; // whoever cut it named the size of what was left
               throw new Error("the end of the ZIP is missing");
             }
             if (expectedSha !== null && hexOf(hasher.digest()) !== expectedSha) {
-              const error = endsAs("damaged", new NovitoraError("The downloaded file did not match its checksum."));
-              restartable.add(error);
-              throw error;
+              damage = endsAs("damaged", new NovitoraError("The downloaded file did not match its checksum."));
+              throw damage;
             }
+            origin.size = size;
             return undefined;
           }
           let bytes = part.value;
@@ -381,7 +396,7 @@ const begin = async (
             throw endsAs("damaged", notTheResult(`more than its ${size} bytes came`));
           hasher.update(bytes);
           if (received - since >= PROGRESS) tried = 1;
-          if (hasEnd()) {
+          if (isZip) {
             const piece = bytes.slice(-ZIP_END);
             last.push(piece);
             kept += piece.length;
@@ -405,30 +420,25 @@ const begin = async (
     const stream = new ReadableStream<Uint8Array>(
       {
         async pull(controller) {
-          const bytes = await readOn().catch((error) => {
-            if (
-              managed &&
-              typeof error === "object" &&
-              error !== null &&
-              restartable.has(error) &&
-              fullTries < maxFull
-            ) {
-              throw error;
-            }
+          try {
+            const bytes = await readOn();
+            if (bytes) return controller.enqueue(bytes);
+            tell(true);
+            watch.end();
+            end();
+            controller.close();
+          } catch (error) {
+            if (managed && canRestart(error)) throw error;
             end(error);
-            throw about(origin, error);
-          });
-          if (bytes) return controller.enqueue(bytes);
-          tell(true);
-          watch.end();
-          end();
-          controller.close();
+            throw over(origin, clock, error);
+          }
+          clock?.stop();
         },
         async cancel(reason) {
-          if (!managed) {
-            watch.end(new AbortError());
-            end(new AbortError());
-          }
+          end(new AbortError(), undefined, reason);
+          clock?.stop();
+          origin.stop(reason); // otherwise the end of the connection looks like a break, and is repaired
+          watch.end(new AbortError());
           await reader?.cancel(reason);
         },
       },
@@ -438,6 +448,7 @@ const begin = async (
     const unnamed = isZip ? "result.zip" : "result";
     const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
     const result = new Download(safeName(String(given), unnamed), size, type, stream, isZip);
+    setOrigin(result, origin);
     return Object.defineProperty(result, MANAGE, { value: manager });
   };
 

@@ -24,6 +24,8 @@
   "notice": "Official Novitora client by Uptraff Ltd (MIT-licensed client software and documentation; Novitora API, service, and brand remain proprietary to Uptraff Ltd - https://novitora.com/terms).",
   "type": "module",
   "sideEffects": [
+    "./dist/esm/index.js",
+    "./dist/cjs/index.js",
     "./dist/esm/node.js",
     "./dist/esm/node-main.js",
     "./dist/esm/web-events.js",
@@ -41,6 +43,46 @@
         "require": {
           "types": "./dist/cjs/node-main.d.ts",
           "default": "./dist/cjs/node-main.js"
+        }
+      },
+      "workerd": {
+        "import": {
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/cjs/index.d.ts",
+          "default": "./dist/cjs/index.js"
+        }
+      },
+      "edge-light": {
+        "import": {
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/cjs/index.d.ts",
+          "default": "./dist/cjs/index.js"
+        }
+      },
+      "worker": {
+        "import": {
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/cjs/index.d.ts",
+          "default": "./dist/cjs/index.js"
+        }
+      },
+      "browser": {
+        "import": {
+          "types": "./dist/esm/page.d.ts",
+          "default": "./dist/esm/page.js"
+        },
+        "require": {
+          "types": "./dist/cjs/page.d.ts",
+          "default": "./dist/cjs/page.js"
         }
       },
       "import": {

@@ -7,6 +7,7 @@ import type { components } from "./generated/openapi.js";
 type ErrorDetail = components["schemas"]["ErrorDetail"];
 type JobObject = components["schemas"]["Job"];
 type BatchObject = components["schemas"]["Batch"];
+type JobWarning = components["schemas"]["JobWarning"];
 
 /** Where an error keeps the names of its classes, the same place in every copy of this library. */
 const KINDS = Symbol.for("novitora.kinds");
@@ -20,7 +21,8 @@ interface Kind {
 export class NovitoraError extends Error {
   /** @internal */
   static readonly kind: string = "NovitoraError";
-  override name = "NovitoraError";
+  /** The name of its class, also where a bundler has shortened that. */
+  override name: string;
   /** The job this error is about, when one had already started. It goes on without you: `wait(job)` picks it up. */
   job?: JobObject;
   /** The same for a batch: `batches.wait(batch)` picks it up. */
@@ -39,6 +41,7 @@ export class NovitoraError extends Error {
     const kinds: string[] = [];
     for (let one = new.target as unknown as Kind | null; one?.kind; one = Object.getPrototypeOf(one))
       if (Object.hasOwn(one, "kind")) kinds.push(one.kind);
+    this.name = kinds[0] as string;
     Object.defineProperty(this, KINDS, { value: kinds });
   }
 }
@@ -73,7 +76,6 @@ export const quoted = (text: string): string => {
 export class APIError extends NovitoraError {
   /** @internal */
   static override readonly kind: string = "APIError";
-  override name = "APIError";
   /** The HTTP status. */
   readonly status: number;
   /** For programs, such as `unknown_option`. New codes can appear. */
@@ -128,49 +130,41 @@ export const isBroken = (status: number): boolean => status === 408 || (status >
 export class AuthenticationError extends APIError {
   /** @internal */
   static override readonly kind: string = "AuthenticationError";
-  override name = "AuthenticationError";
 }
 /** 402: no credits, a cap is reached, or the tool costs more than your `max_credits`. Nothing was charged. */
 export class PaymentRequiredError extends APIError {
   /** @internal */
   static override readonly kind: string = "PaymentRequiredError";
-  override name = "PaymentRequiredError";
 }
 /** 403: this key may not do that. */
 export class PermissionDeniedError extends APIError {
   /** @internal */
   static override readonly kind: string = "PermissionDeniedError";
-  override name = "PermissionDeniedError";
 }
 /** 404: not there, or not yours. */
 export class NotFoundError extends APIError {
   /** @internal */
   static override readonly kind: string = "NotFoundError";
-  override name = "NotFoundError";
 }
 /** 409: not now, or you have deleted what this repeat asks for (`already_deleted`). */
 export class ConflictError extends APIError {
   /** @internal */
   static override readonly kind: string = "ConflictError";
-  override name = "ConflictError";
 }
 /** 400, 413, 415, 422: the request cannot work as it is. `param` names the field. */
 export class InvalidRequestError extends APIError {
   /** @internal */
   static override readonly kind: string = "InvalidRequestError";
-  override name = "InvalidRequestError";
 }
 /** 429: too much at once, or a limit of the day is used up. `retryAfter` says when to come back. */
 export class RateLimitError extends APIError {
   /** @internal */
   static override readonly kind: string = "RateLimitError";
-  override name = "RateLimitError";
 }
 /** 5xx: our fault. The job can have started all the same: `job` or `idempotencyKey` lead on. */
 export class ServerError extends APIError {
   /** @internal */
   static override readonly kind: string = "ServerError";
-  override name = "ServerError";
 }
 
 const STATUS_CLASSES: Record<number, typeof APIError> = {
@@ -190,17 +184,15 @@ const STATUS_CLASSES: Record<number, typeof APIError> = {
 export class APIConnectionError extends NovitoraError {
   /** @internal */
   static override readonly kind: string = "APIConnectionError";
-  override name = "APIConnectionError";
   constructor(message = "The connection failed.", options?: { cause?: unknown }) {
     super(message, options);
   }
 }
 
-/** The answer took longer than `timeout`. */
+/** The answer took longer than `timeout`, or the whole call longer than `maxTotal`. */
 export class APITimeoutError extends APIConnectionError {
   /** @internal */
   static override readonly kind: string = "APITimeoutError";
-  override name = "APITimeoutError";
   constructor(message = "The request took too long.") {
     super(message);
   }
@@ -210,7 +202,6 @@ export class APITimeoutError extends APIConnectionError {
 export class AbortError extends NovitoraError {
   /** @internal */
   static override readonly kind: string = "AbortError";
-  override name = "AbortError";
   constructor(message = "Stopped by the caller.") {
     super(message);
   }
@@ -220,7 +211,6 @@ export class AbortError extends NovitoraError {
 export class JobFailedError extends NovitoraError {
   /** @internal */
   static override readonly kind: string = "JobFailedError";
-  override name = "JobFailedError";
   override readonly job: JobObject;
   /** Why, for programs, such as `password_required`. New codes can appear. */
   override readonly code: string;
@@ -237,11 +227,30 @@ export class JobFailedError extends NovitoraError {
   }
 }
 
+/**
+ * The job is done, but with a warning that `failOnWarnings` names. It is paid as usual, and its result can be fetched:
+ * `download(error.job)`.
+ */
+export class JobWarningError extends NovitoraError {
+  /** @internal */
+  static override readonly kind: string = "JobWarningError";
+  override readonly job: JobObject;
+  /** Those that made it an error. `job.warnings` has all of them. */
+  readonly warnings: JobWarning[];
+
+  constructor(job: JobObject, warnings: JobWarning[]) {
+    super(warnings.map(({ code, message }) => `${message} (${code})`).join(" "));
+    this.job = job;
+    // Its link opens without a key, so a log of the error does not show it.
+    Object.defineProperty(this, "job", { enumerable: false });
+    this.warnings = warnings;
+  }
+}
+
 /** `verifyWebhook()` refused a call. Answer it with 400 and do not act on it. */
 export class WebhookVerificationError extends NovitoraError {
   /** @internal */
   static override readonly kind: string = "WebhookVerificationError";
-  override name = "WebhookVerificationError";
 }
 
 export const requestIdOf = (headers: Headers): string | undefined =>

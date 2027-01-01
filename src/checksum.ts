@@ -12,59 +12,41 @@ const REPR_DIGEST = /(?:^|,)\s*sha-256=:([A-Za-z0-9+/]{43}=):\s*(?:;[^,]*)?(?=,|
 let constants: { h: Int32Array; k: Int32Array } | undefined;
 const shaConstants = () => {
   if (constants) return constants;
-  const h = new Int32Array(8);
-  const k = new Int32Array(64);
-  for (let n = 2, count = 0; count < 64; n++) {
-    let prime = true;
-    for (let d = 2; d * d <= n; d++) {
-      if (n % d === 0) {
-        prime = false;
-        break;
-      }
-    }
-    if (!prime) continue;
-    if (count < 8) h[count] = ((Math.sqrt(n) % 1) * 0x100000000) | 0;
-    k[count++] = ((Math.cbrt(n) % 1) * 0x100000000) | 0;
-  }
-  constants = { h, k };
+  const primes: number[] = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every((prime) => n % prime)) primes.push(n);
+  const fractions = (root: (n: number) => number) => Int32Array.from(primes, (n) => ((root(n) % 1) * 2 ** 32) | 0);
+  constants = { h: fractions(Math.sqrt).slice(0, 8), k: fractions(Math.cbrt) };
   return constants;
 };
 
 const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits));
+const viewOf = ({ buffer, byteOffset, length }: Uint8Array): DataView => new DataView(buffer, byteOffset, length);
 
 /** Incremental SHA-256 in plain JavaScript, for browsers and Workers where WebCrypto has no streaming hash. */
 export const jsSha256 = (): Hasher => {
   const { h: init, k } = shaConstants();
-  const state = new Int32Array(init);
+  const state = init.slice();
   const buf = new Uint8Array(64);
+  const rest = viewOf(buf);
   const w = new Int32Array(64);
-  let pos = 0;
   let len = 0;
 
-  const compress = (bytes: Uint8Array, at: number): void => {
-    for (let i = 0; i < 16; i++) {
-      const o = at + i * 4;
-      w[i] =
-        ((bytes[o] as number) << 24) |
-        ((bytes[o + 1] as number) << 16) |
-        ((bytes[o + 2] as number) << 8) |
-        (bytes[o + 3] as number);
-    }
-    for (let i = 16; i < 64; i++) {
-      const a = w[i - 15] as number;
-      const b = w[i - 2] as number;
-      w[i] =
-        ((w[i - 16] as number) +
-          (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) +
-          (w[i - 7] as number) +
-          (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10))) |
-        0;
-    }
+  const compress = (view: DataView, at: number): void => {
     let [a, b, c, d, e, f, g, h] = state as unknown as [number, number, number, number, number, number, number, number];
     for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = view.getInt32(at + i * 4);
+      else {
+        const x = w[i - 15] as number;
+        const y = w[i - 2] as number;
+        w[i] =
+          (w[i - 16] as number) +
+          (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) +
+          (w[i - 7] as number) +
+          (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10));
+      }
       const t1 =
         (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + (k[i] as number) + (w[i] as number)) | 0;
-      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      const t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
       h = g;
       g = f;
       f = e;
@@ -74,48 +56,37 @@ export const jsSha256 = (): Hasher => {
       b = a;
       a = (t1 + t2) | 0;
     }
-    const next = [a, b, c, d, e, f, g, h];
-    for (let i = 0; i < 8; i++) state[i] = ((state[i] as number) + (next[i] as number)) | 0;
+    [a, b, c, d, e, f, g, h].forEach((value, i) => {
+      (state[i] as number) += value;
+    });
   };
 
+  const update = (chunk: Uint8Array): void => {
+    const pos = len % 64;
+    len += chunk.length;
+    let i = 0;
+    if (pos > 0) {
+      i = Math.min(64 - pos, chunk.length);
+      buf.set(chunk.subarray(0, i), pos);
+      if (pos + i < 64) return;
+      compress(rest, 0);
+    }
+    const view = viewOf(chunk);
+    for (; i + 64 <= chunk.length; i += 64) compress(view, i);
+    buf.set(chunk.subarray(i));
+  };
   return {
-    update(chunk: Uint8Array): void {
-      len += chunk.length;
-      let i = 0;
-      if (pos > 0) {
-        const take = Math.min(64 - pos, chunk.length);
-        buf.set(chunk.subarray(0, take), pos);
-        pos += take;
-        i += take;
-        if (pos === 64) {
-          compress(buf, 0);
-          pos = 0;
-        }
-      }
-      while (i + 64 <= chunk.length) {
-        compress(chunk, i);
-        i += 64;
-      }
-      if (i < chunk.length) {
-        buf.set(chunk.subarray(i), pos);
-        pos += chunk.length - i;
-      }
-    },
+    update,
     digest(): Uint8Array {
-      buf[pos++] = 0x80;
-      if (pos > 56) {
-        buf.fill(0, pos);
-        compress(buf, 0);
-        pos = 0;
-      }
-      buf.fill(0, pos, 56);
-      const view = new DataView(buf.buffer);
-      view.setUint32(56, Math.floor(len / 0x20000000), false);
-      view.setUint32(60, (len << 3) >>> 0, false);
-      compress(buf, 0);
+      // A 1, as many zeros as it takes, and the length in bits as the last 8 of a block.
+      const end = new Uint8Array(72 - ((len + 8) % 64));
+      end[0] = 0x80;
+      viewOf(end).setBigUint64(end.length - 8, BigInt(len) * 8n);
+      update(end);
       const out = new Uint8Array(32);
-      const outView = new DataView(out.buffer);
-      for (let i = 0; i < 8; i++) outView.setUint32(i * 4, state[i] as number, false);
+      state.forEach((value, i) => {
+        viewOf(out).setInt32(i * 4, value);
+      });
       return out;
     },
   };
@@ -178,14 +149,13 @@ export const hasChecksum = (uploaded: FileObject): boolean =>
  */
 export const matchesFile = (
   uploaded: FileObject,
-  whole: Uint8Array | null,
-  parts: readonly Uint8Array[] | null,
-  size?: number,
+  whole: Uint8Array | undefined,
+  parts: readonly Uint8Array[],
+  size: number,
 ): boolean => {
   const serverSha = hexSha256(uploaded.sha256);
   const serverParts = hexSha256(uploaded.sha256_parts);
-  if (serverSha !== null && whole !== null) return serverSha === hexOf(whole);
-  if (serverParts !== null && parts !== null) return serverParts === partsSha256(parts);
-  if (size !== undefined && typeof uploaded.size === "number") return uploaded.size === size;
-  return true;
+  if (serverSha && whole) return serverSha === hexOf(whole);
+  if (serverParts && parts[0]) return serverParts === partsSha256(parts);
+  return typeof uploaded.size !== "number" || uploaded.size === size;
 };

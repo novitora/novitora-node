@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import type { NovitoraEvent, openEvents } from "./events.js";
+import type { LastCalls } from "./last-calls.js";
 
 /** What the library needs from `fetch`. The global one fits; so does any other with these few options. */
 export type FetchLike = (
@@ -30,6 +31,14 @@ export const runtime: {
   fetch: FetchLike | undefined;
   events?: (onEvent?: (event: NovitoraEvent) => void) => ReturnType<typeof openEvents>;
   hasher?: () => Hasher;
+  /** Gives the pieces of a form as they can be put together. Only Bun needs that. */
+  pieces?: (pieces: Blob[]) => Promise<(Blob | ArrayBuffer)[]>;
+  /** What stands behind the library's own name in `User-Agent`. A web page cannot send that. */
+  surroundings?: () => string;
+  /** Keeps how the calls of a client ended, to tell it with the next one. A web page tells nothing. */
+  calls?: () => LastCalls;
+  /** Keeps which files were sent for a job, for `thenDelete` of `save()`. So it is not in a web page. */
+  remember?: (id: string, sent: Map<string, readonly string[]>) => void;
   /** Why a connection failed, to go on after `The connection to … failed`. Node.js can say more about it. */
   reason: (cause: unknown) => string;
 } = {

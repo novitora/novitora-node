@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import { AbortError, APIError, APITimeoutError, didNothing, JobFailedError, requestIdOf } from "./errors.js";
-import { endOf } from "./last-calls.js";
+import {
+  AbortError,
+  APIError,
+  APITimeoutError,
+  didNothing,
+  JobFailedError,
+  JobWarningError,
+  requestIdOf,
+} from "./errors.js";
+import { endOf, isOver } from "./last-calls.js";
 import { classOf, nameOf, onlyKnown } from "./report.js";
 import { hasEnded } from "./wait.js";
 import type { Watch } from "./watch.js";
@@ -163,8 +171,8 @@ export class Work {
       return thing;
     } catch (error) {
       const { code, job, batch } = (error ?? {}) as { code?: unknown; job?: Running; batch?: Running };
-      const state =
-        error instanceof JobFailedError ? error.job.status : error instanceof AbortError ? "stopped" : "failed";
+      const hasJob = error instanceof JobFailedError || error instanceof JobWarningError;
+      const state = hasJob ? error.job.status : error instanceof AbortError ? "stopped" : "failed";
       const fields = { tool, state, ...idOf(job ?? batch), error: classOf(error), code, ms: now() - began };
       this.#tell("run", fields);
       throw error;
@@ -201,13 +209,15 @@ export class Work {
   call(watch: Watch, error: unknown): void {
     const answer = error ? undefined : watch.answer;
     const { status, code, requestId } = (error ?? {}) as Partial<APIError>;
+    // The clock of `maxTotal` stops a request as the caller does, but it is a time that ran out.
+    const isLate = error instanceof AbortError && isOver(watch.signal?.reason);
     this.#tell("call", {
       ...this.#about(watch),
       attempts: watch.attempts,
       ms: watch.ms,
       status: answer?.status ?? status,
       request_id: answer ? requestIdOf(answer.headers) : requestId,
-      error: error ? classOf(error) : undefined,
+      error: isLate ? "APITimeoutError" : error ? classOf(error) : undefined,
       code,
     });
   }

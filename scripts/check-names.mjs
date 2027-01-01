@@ -39,7 +39,7 @@ const namesOf = (read) => {
     ...(table.events ?? []).map((one) => `event ${one}`),
     ...Object.values(table.calls).filter(Boolean),
   ];
-  for (const file of ["src/index.ts", "src/node.ts", "src/webhook-handlers.ts"]) {
+  for (const file of ["src/index.ts", "src/page.ts", "src/node.ts", "src/webhook-handlers.ts"]) {
     for (const [, list] of (read(file) ?? "").matchAll(/export (?:type )?\{([^}]*)\}/g))
       names.push(
         ...list

@@ -124,8 +124,9 @@ it("a full minute is waited out, however often the API says so, but not a full d
   let refused = 0;
   let pause = "1";
   const { novitora, seen } = await setup((request, response, count) => {
+    // The sixth answer is a break, and still the first try: a rate limit is none.
     if (request.method === "POST" && refused++ < 6)
-      return json(response, 429, failure("rate_limited", true), { "retry-after": pause });
+      return json(response, refused === 6 ? 502 : 429, failure("rate_limited", true), { "retry-after": pause });
     takes(request, response, count);
   });
   const files = [new Blob(["a"])];
@@ -253,25 +254,30 @@ it("the unfinished batch comes back when the caller's time is over", async () =>
   expect(open.status).toBe("running");
 });
 
-it("an error leads on: by the key when the start was cut, by the batch when it had begun", async () => {
-  let isGone = true;
-  const { novitora, seen } = await setup((request, response, count) => {
-    if (isGone && isStart(request)) return response.destroy();
-    if (request.method === "GET") return json(response, 404, failure("not_found"));
-    takes(request, response, count);
-  });
-  const input = { files: [new Blob(["a"])], to: "pdf" };
-  const cut = await novitora.batches.run("convert", input).catch((error) => error);
-  expect(cut).toBeInstanceOf(APIConnectionError);
-  expect(cut.batch).toBeUndefined();
-  expect(seen.filter(isStart)).toHaveLength(3);
-  isGone = false;
-  await novitora.batches.start("convert", input, { idempotencyKey: cut.idempotencyKey });
-  for (const which of [isStart, (one: Seen) => one.path === "/v1/files"])
-    expect(new Set(seen.filter(which).map((one) => one.headers["idempotency-key"])).size).toBe(1);
-  const later = await novitora.batches.run("convert", input).catch((error) => error);
-  expect((later.batch as Batch).id).toBe("batch_1");
-});
+it.each(["run", "start"] as const)(
+  "an error leads on: by the key when %s() was cut, by the batch when it had begun",
+  async (how) => {
+    let isGone = true;
+    const { novitora, seen } = await setup((request, response, count) => {
+      if (isGone && isStart(request)) return response.destroy();
+      if (request.method === "GET") return json(response, 404, failure("not_found"));
+      takes(request, response, count);
+    });
+    const input = { files: [new Blob(["a"])], to: "pdf" };
+    const { batches } = novitora;
+    const begun = how === "run" ? batches.run("convert", input) : batches.start("convert", input);
+    const cut = await begun.catch((error) => error);
+    expect(cut).toBeInstanceOf(APIConnectionError);
+    expect(cut.batch).toBeUndefined();
+    expect(seen.filter(isStart)).toHaveLength(3);
+    isGone = false;
+    await novitora.batches.start("convert", input, { idempotencyKey: cut.idempotencyKey });
+    for (const which of [isStart, (one: Seen) => one.path === "/v1/files"])
+      expect(new Set(seen.filter(which).map((one) => one.headers["idempotency-key"])).size).toBe(1);
+    const later = await novitora.batches.run("convert", input).catch((error) => error);
+    expect((later.batch as Batch).id).toBe("batch_1");
+  },
+);
 
 it("the ZIP of a batch goes on where it broke off, by its link or with the key", async () => {
   const end = Buffer.alloc(22);

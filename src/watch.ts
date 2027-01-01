@@ -26,6 +26,7 @@ export class Watch {
   readonly #began = now();
   #tryBegan = this.#began;
   #ended = false;
+  #failed = false;
   /** How many were sent. */
   attempts = 0;
   /** From its start to its end. */
@@ -34,9 +35,12 @@ export class Watch {
   to: readonly string[] = [];
   /** Of the last try, if one came. */
   answer: Response | undefined;
+  /** What can stop it: the caller, or the clock of `maxTotal`. */
+  readonly signal: AbortSignal | undefined;
 
-  constructor(options: object) {
+  constructor(options: { signal?: AbortSignal | undefined }) {
     this.#work = workOf(options);
+    this.signal = options.signal;
   }
 
   /** A try begins. */
@@ -53,14 +57,18 @@ export class Watch {
   }
 
   /**
-   * It is over, well or with an error. Only the first end counts, and what was never sent has none.
+   * It is over, well or with an error. Only the first end counts, and what was never sent has none. One that failed is
+   * named on every error that comes of it.
    */
   end(error?: unknown): void {
-    if (this.#ended || !this.to[0]) return;
-    this.#ended = true;
-    this.ms = now() - this.#began;
-    this.#work?.call(this, error);
-    if (!(error instanceof NovitoraError)) return;
+    if (!this.to[0]) return;
+    if (!this.#ended) {
+      this.#ended = true;
+      this.#failed = error !== undefined;
+      this.ms = now() - this.#began;
+      this.#work?.call(this, error);
+    }
+    if (!this.#failed || !(error instanceof NovitoraError)) return;
     const { to, attempts, ms } = this;
     // A function, so that nothing which prints an error shows an address: whoever knows a link has the file.
     const facts: Facts = () => ({ to: to.slice(0, 2), attempts, ms });
